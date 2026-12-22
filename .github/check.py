@@ -343,6 +343,7 @@ with sync_playwright() as p:
   for level in [50,100,150,250]:
    t.select_option('#zoom',str(level))
    assert js('document.documentElement.scrollWidth')==width
+   print(width,level,js('''()=>[...document.querySelectorAll('.stepper')].map(s=>Array.from(s.children,e=>{const r=e.getBoundingClientRect();return [r.x,r.width,r.height]}))'''))
    assert js('''()=>[...document.querySelectorAll('.stepper')].every(s=>{
      const parts=Array.from(s.children,e=>e.getBoundingClientRect())
      return parts.every(r=>r.height===32&&r.width>=24)&&parts[0].right===parts[1].left&&parts[1].right===parts[2].left

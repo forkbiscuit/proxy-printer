@@ -106,11 +106,11 @@ nav{padding:0 24px;background:var(--paper);border-bottom:1px solid var(--rule);m
 .art:hover img,.art[aria-pressed=true] img{outline:3px solid var(--accent)}
 /* Keep the controls at interface scale as the artwork zooms. */
 .stepper{
- display:grid;align-items:stretch;grid-template-columns:var(--control-height) minmax(0,1fr) var(--control-height);
+ display:grid;align-items:stretch;grid-template-rows:minmax(0,1fr);grid-template-columns:var(--control-height) minmax(0,1fr) var(--control-height);
  gap:0;height:var(--control-height);background:var(--paper);border:1px solid var(--control-line)
 }
 .stepper:focus-within{border-color:var(--muted)}
-.stepper button{display:grid;place-items:center;border:0;padding:0;color:#343c41;background:transparent}
+.stepper button{height:100%;width:100%;min-width:0;display:grid;place-items:center;border:0;padding:0;color:#343c41;background:transparent}
 .stepper button:first-child{border-right:1px solid var(--rule)}
 .stepper button:last-child{border-left:1px solid var(--rule)}
 .stepper :focus-visible{outline-offset:-2px}
@@ -204,7 +204,7 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 #grid h2:first-child{margin-top:0}
 #grid h2 small{margin:0;font:500 13px var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}
 .cardGroup{
- --card-width:166px;display:grid;grid-template-columns:repeat(auto-fill,calc(var(--card-width) * var(--zoom)));
+ --card-width:166px;display:grid;grid-template-columns:repeat(auto-fill,max(82px,calc(var(--card-width) * var(--zoom))));
  align-items:start;gap:0 20px
 }
 .cardGroup>div{min-width:0;display:grid;grid-row:span 2;grid-template-rows:subgrid;align-self:stretch;container-type:inline-size}
