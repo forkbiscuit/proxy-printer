@@ -1,4 +1,9 @@
 'use strict'
+// The Zeta Birds scan includes a dark rim. Keep its ink inside the same
+// trim box and use paper white outside the curve, including for cached decks.
+function isZeta(c){return c.set==='slz'}
+function blackFrame(c){return !isZeta(c)&&c.blackBorder}
+function scanInset(c,w){return isZeta(c)&&Number(c.number)===71?w*0.45/63:0}
 // Millimetres throughout the layout. Each PDF page has one conversion to points.
 async function createPDF(a,signal,report){
  const {W,H,w,h,n,faces,black}=a
@@ -42,7 +47,7 @@ async function createPDF(a,signal,report){
  canvas.width=width
  canvas.height=height
  const ctx=canvas.getContext('2d')
- ctx.fillStyle=black&&c.blackBorder?'black':'white'
+ ctx.fillStyle=black&&blackFrame(c)?'black':'white'
  ctx.fillRect(0,0,width,height)
  ctx.drawImage(bitmap,0,0)
  const rgba=ctx.getImageData(0,0,width,height).data
@@ -89,8 +94,11 @@ async function createPDF(a,signal,report){
  const draw=(u,v,dx,dy)=>'q '+u+' 0 0 '+v+' '+dx+' '+dy+' cm /I'+id+' Do Q\n'
  body+='q 1 0 0 1 '+num(x)+' '+num(H-y-h)+' cm\n'
  if(l+t+r+b)body+=['0 g',-l,-b,w+l+r,h+t+b,'re f\n'].join(' ')
- if(black&&faces[i+p].c.blackBorder)body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
- body+=draw(w,h,0,0)
+ const print=faces[i+p].c
+ const inset=scanInset(print,w)
+ if(isZeta(print))body+='1 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ else if(black&&blackFrame(print))body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ body+=draw(w+2*inset,h+2*inset,-inset,-inset)
  if(a.water)body+='1 g '+w*.23+' '+h*.06+' '+w*.54+' '+w*.095+' re f\n'+text(w*.30,h*.06+w*.025,w*.065,'Playtest Card')
  body+='Q\n'
  }

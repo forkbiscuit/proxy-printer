@@ -77,7 +77,7 @@ with sync_playwright() as p:
  assert js("layout(deck).bleed(0,0,deck[1]).every(x=>x===0)")
  assert t.locator('.slot img').count()==9
  click('next')
- assert t.locator('.slot').first.locator('div, canvas').count()==0
+ assert t.locator('.slot').first.locator('div:not(.scanClip), canvas').count()==0
  click('prev')
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
@@ -94,10 +94,27 @@ with sync_playwright() as p:
  assert pdf[1].get_image_info()[0]['width']==745
  assert abs(pdf[1].get_image_info()[0]['bbox'][0]*25.4/72-13.45)<.001
  assert pdf[0].read_contents().count(b'c h W n')==9
- assert pdf[1].read_contents().count(b'c h W n')==1
+ assert pdf[1].read_contents().count(b'0 0 63 88 re f')==2
+ assert pdf[1].read_contents().count(b'0 g 0 0 63 88 re f')==1
  assert 'Island' in pdf[2].get_text()
  click('black')
  assert js('!layout(deck).black')
  assert not js("compact({border_color:'black',full_art:true,image_uris:{}}).blackBorder")
  assert not js("compact({border_color:'borderless',image_uris:{}}).blackBorder")
  print('PDF and border checks passed')
+
+ click('reset')
+ click('preview')
+ add('Birds of Paradise (SLZ) 0071\nIsland (SLZ) 368')
+ assert t.locator('.scanClip').count()==2
+ with t.expect_download(timeout=15000) as dl:click('download')
+ dl.value.save_as('/tmp/zeta.pdf')
+ zeta=fitz.open('/tmp/zeta.pdf')
+ stream=zeta[0].read_contents()
+ assert stream.count(b'1 g 0 0 63 88 re f')==2 and b'0 g 0 0 63 88 re f' not in stream
+ assert b'63.9 0 0 88.9 -0.45 -0.45 cm' in stream
+ pix=zeta[0].get_pixmap(matrix=fitz.Matrix(4,4))
+ for x in (13.45,76.45):
+  for dx,dy in [(0.3,0.3),(0.3,87.7),(62.7,0.3),(62.7,87.7)]:
+   assert min(pix.pixel(round((x+dx)*288/25.4),round((7.7+dy)*288/25.4)))>245
+ print('SLZ 71 and 368: eight white corner samples passed')

@@ -60,7 +60,7 @@ function parse(line){
  if(count)s=s.slice(count[0].length)
  const mtgo=s.match(/^\[([\w]+)(?::([^\]]+))?\]\s+(.+)$/)
  const m=mtgo?[null,mtgo[3],mtgo[1],mtgo[2]]:s.match(/^(.+?)\s+\(([\w]+)\)(?:\s+(\S+))?$/)
- return {line,qty:count?Number(count[1]):1,name:(m?m[1]:s).replace(/[’‘]/g,"'"),set:m?.[2]?.toLowerCase(),num:m?.[3]}
+ return {line,qty:count?Number(count[1]):1,name:(m?m[1]:s).replace(/[’‘]/g,"'"),set:m?.[2]?.toLowerCase(),num:m?.[3]?.replace(/^0+(?=\d+$)/,'')}
 }
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,...f.image_uris}))
@@ -321,7 +321,7 @@ function layout(source){
  else marks.push([1,y,left,y],[W-left,y,W-1,y])
  }
  }
- const bleed=(x,y,c)=>$('bleed').checked&&c.blackBorder?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
+ const bleed=(x,y,c)=>$('bleed').checked&&blackFrame(c)?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
  return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').checked,water:$('water').checked,list:$('list').checked,bleed}
 }
 function render(){
@@ -377,7 +377,7 @@ function render(){
  const [x,y]=a.pos(i)
  const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
  const [l,t,r,d]=a.bleed(x,y,c)
- b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&c.blackBorder?'black':'white')
+ b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&blackFrame(c)?'black':'white')
  if(l+t+r+d){
  // Extend the solid border, never the picture. One image per card.
  const bleed=make('div')
@@ -389,13 +389,20 @@ function render(){
  const urls=[...new Set([f.png,f.large,f.normal].filter(Boolean))]
  img.onerror=()=>{if(urls.length)img.src=urls.shift()}
  img.src=urls.shift()
- if(a.black&&c.blackBorder){
+ if(a.black&&blackFrame(c)){
  const base=make('div',{style:'position:absolute;inset:0;background:black'})
  b.append(base)
  img.style.background='black'
  img.style.borderRadius=300/w+'% / '+300/h+'%'
  }
- b.append(img)
+ if(isZeta(c)){
+ const inset=scanInset(c,w)
+ const clip=make('div',{className:'scanClip'})
+ clip.style.cssText='position:absolute;inset:0;overflow:hidden;background:white;border-radius:'+300/w+'% / '+300/h+'%'
+ img.style.transform='scale('+(1+2*inset/w)+','+(1+2*inset/h)+')'
+ clip.append(img)
+ b.append(clip)
+ }else b.append(img)
  if(a.water)b.append(make('span',{textContent:'Playtest Card'}))
  sheet.append(b)
  })
