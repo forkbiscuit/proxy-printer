@@ -28,6 +28,7 @@ with sync_playwright() as p:
  t.route('**/*',route)
  t.goto('http://localhost:8444')
  t.wait_for_selector('#empty')
+ assert t.is_visible('#credit')
  assert not t.locator('.slot').count()
  t.screenshot(path='/tmp/screen.png')
  click=lambda x:t.locator('#'+x).click()
@@ -36,6 +37,7 @@ with sync_playwright() as p:
   t.fill('#input',v);click('add');t.wait_for_function('!busy');print(js('deck.map(c=>[c.name,c.qty,c.set])'))
  add('Island')
  assert js('deck[0].set')=='slz'
+ assert not t.is_visible('#credit')
  t.locator('.slot').first.click()
  t.locator('#filter').click()
  assert t.is_visible('#picker')

@@ -335,7 +335,9 @@ function render(){
  $('clear').textContent=deck.length?'Clear':'Undo clear'
  editing()
  $('empty').hidden=grid||!!pages
- $('empty').textContent=emptyText()
+ $('emptyText').textContent=emptyText()
+ $('empty').classList.toggle('illustrated',!deck.length&&!grid)
+ $('credit').hidden=!!deck.length||grid
  $('page').hidden=grid||!pages
  $('grid').hidden=!grid
  $('pager').hidden=grid||!pages
@@ -382,7 +384,11 @@ function render(){
  bleed.style.cssText='background:black;position:absolute;pointer-events:none;left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
  b.append(bleed)
  }
- const img=make('img',{src:f.normal,alt:f.name,style:'background:white'})
+ const img=make('img',{alt:f.name,style:'background:white'})
+ // The small JPEG can contain black pixels in otherwise transparent corners.
+ const urls=[...new Set([f.png,f.large,f.normal].filter(Boolean))]
+ img.onerror=()=>{if(urls.length)img.src=urls.shift()}
+ img.src=urls.shift()
  if(a.black&&c.blackBorder){
  const base=make('div',{style:'position:absolute;inset:0;background:black'})
  b.append(base)

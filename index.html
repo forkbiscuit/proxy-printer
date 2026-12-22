@@ -5,7 +5,7 @@
 <title>Proxy Printer · MTG</title>
 <link rel="icon" href="mark.svg">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <header><img src="mark.svg" width="34" alt=""><h1>Proxy Printer</h1><button class="plain" id="manage" hidden>Preferences</button><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled>Download PDF</button></header>
 <main>
 <aside>
@@ -26,7 +26,7 @@
 </aside>
 <article>
 <nav><div class="tabs"><button aria-pressed="true" id="preview">Sheet preview</button><button id="cards" aria-pressed="false">Cards</button></div><span id="summary"></span><button id="clear" hidden class="plain">Clear</button></nav>
-<div id="work"><div id="empty"></div><div id="page"></div><div id="grid" hidden></div></div>
+<div id="work"><div id="empty"><span id="emptyText"></span><small id="credit" hidden>Forest, Unhinged · John Avon</small></div><div id="page"></div><div id="grid" hidden></div></div>
 <div id="pager"><button id="prev" aria-label="Previous sheet">‹</button><span id="counter"></span><button id="next" aria-label="Next sheet">›</button></div>
 </article>
 </main>
@@ -40,5 +40,5 @@
 <p>For personal playtesting only. This site is not approved or endorsed by Wizards of the Coast.</p></dialog>
 <dialog id="picker"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="title"></h2><p id="preference"></p><input type="search" id="filter" placeholder="Filter by set, number or artist" aria-label="Filter printings"><div id="options"></div></dialog>
 <dialog id="progress"><h2>Preparing PDF</h2><p id="message" role="status"></p><button id="cancel">Cancel</button></dialog>
-<script src="pdf.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="pdf.js?v=8"></script><script src="app.js?v=8"></script>
 </html>
