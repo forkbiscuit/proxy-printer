@@ -16,6 +16,7 @@ def route(r):
  q=dict(u.parse_qsl(url.query))
  if 'moxfield' in url.netloc:obj={'boards':{'mainboard':{'cards':{'a':{'card':{'name':'Island','set':'xyz','cn':'45'},'quantity':2}}}}}
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
+ elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
  elif 'search' in url.path:obj=dict(data=[card('Island','2','new')])
  else:obj=card('Island',url.path.split('/')[-1],url.path.split('/')[-2])
