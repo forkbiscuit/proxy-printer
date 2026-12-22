@@ -49,6 +49,7 @@ with sync_playwright() as p:
  assert second!=first
  t.select_option('#gap','3 mm')
  assert t.inner_text('#credit')==second
+ art=js("getComputedStyle(document.querySelector('#work')).getPropertyValue('--art')")
  t.select_option('#gap','0')
  assert not t.locator('.slot').count()
  t.screenshot(path='/tmp/screen.png')
@@ -59,6 +60,12 @@ with sync_playwright() as p:
  add('Island')
  assert js('deck[0].set')=='slz'
  assert not t.is_visible('#credit')
+ assert art and art in js("getComputedStyle(document.querySelector('#work')).backgroundImage")
+ assert js("getComputedStyle(document.querySelector('#page')).backgroundColor")== 'rgb(255, 255, 255)'
+ click('cards')
+ assert js("getComputedStyle(document.querySelector('#work')).backgroundImage")=='none'
+ click('preview')
+ assert art in js("getComputedStyle(document.querySelector('#work')).backgroundImage")
  t.locator('.slot').first.click()
  t.locator('#filter').click()
  assert t.is_visible('#picker')

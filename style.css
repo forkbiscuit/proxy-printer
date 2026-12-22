@@ -72,13 +72,20 @@ nav{padding:0 24px;background:#f8f9f9;border-bottom:1px solid var(--rule);min-he
 .tabs button{border-radius:0;padding:13px 0 12px;border-bottom:2px solid transparent}
 .tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
 #work{flex:1;min-height:0;overflow:auto;padding:24px;container-type:size}
+#work.sheet-view{
+ background-color:var(--desk);
+ background-image:linear-gradient(rgb(245 247 248 / 80%),rgb(245 247 248 / 80%)),var(--art,none);
+ background-position:center var(--focus,50%);
+ background-repeat:no-repeat;
+ background-size:cover
+}
 #page{position:relative;background:white;margin:auto;width:min(100%,max(365px,100cqh * var(--ratio)));aspect-ratio:var(--ratio);box-shadow:0 1px 5px #20212326}
 #page>svg{width:100%;height:100%;position:absolute;pointer-events:none}
 .slot{position:absolute;border:none;border-radius:0;padding:0;background:none;container-type:inline-size}
 .slot img{display:block;position:absolute;width:100%;height:100%;inset:0}
 .slot:hover,.slot:focus-visible{z-index:2;outline:2px solid #ef672e}
 .slot span{position:absolute;bottom:8%;left:10%;width:80%;background:#ffffffe6;color:black;font-size:7cqw}
-#pager{min-height:50px;justify-content:center;padding-bottom:12px}
+#pager{min-height:50px;justify-content:center;padding:8px 0;background:#f8f9f9;border-top:1px solid var(--rule)}
 #pager button,form button,.row button{padding:0;width:32px;height:32px;font-size:20px;font-weight:400}
 #grid,#options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),1fr));gap:22px 16px}
 .art{background:none;padding:0;border:none;text-align:left;width:100%;overflow-wrap:anywhere;align-self:start}

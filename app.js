@@ -374,7 +374,7 @@ function layout(source){
  const bleed=(x,y,c)=>$('bleed').checked&&blackFrame(c)?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
  return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').value!=='off',allCorners:$('black').value==='all',water:$('water').checked,list:$('list').checked,bleed}
 }
-// Shuffle once per cycle. Only request a scan while the empty sheet is visible.
+// Keep a single illustration across the editor and sheet. Rotate on a fresh visit or clear.
 const series=(set,start,count)=>Array.from({length:count},(_,i)=>set+'/'+(start+i))
 const gallery=[
  ...series('unh',136,5), ...series('zen',230,20),
@@ -383,7 +383,7 @@ const gallery=[
  'usg/321','all/28','leg/307','arn/76','ice/244'
 ]
 const galleryKey='proxy-printer-art-v1'
-let artCycle={remaining:[]},showingArt=false,artRequest=0
+let artCycle={remaining:[]},hadDeck=null,artRequest=0
 try{
  const stored=JSON.parse(localStorage.getItem(galleryKey))
  if(Array.isArray(stored?.remaining)){
@@ -402,14 +402,15 @@ function drawArtwork(){
  }
  return artCycle.remaining.pop()
 }
-async function updateArtwork(visible){
- if(visible===showingArt)return
- showingArt=visible
+async function updateArtwork(hasDeck){
+ const rotate=hadDeck===null||(hadDeck&&!hasDeck)
+ hadDeck=hasDeck
+ if(!rotate)return
  const request=++artRequest
- const credit=$('credit'),empty=$('empty')
- empty.style.removeProperty('--art')
+ const credit=$('credit'),work=$('work')
+ work.style.removeProperty('--art')
  credit.hidden=true
- if(!visible)return
+ $('pager').removeAttribute('title')
  for(let attempt=0;attempt<3&&request===artRequest;attempt++){
   const id=drawArtwork()
   try{
@@ -421,9 +422,10 @@ async function updateArtwork(visible){
    image.src=src
    await image.decode()
    if(request!==artRequest)return
-   empty.style.setProperty('--art','url("'+image.src+'")')
-   empty.style.setProperty('--focus',image.naturalHeight>image.naturalWidth?'81%':'50%')
+   work.style.setProperty('--art','url("'+image.src+'")')
+   work.style.setProperty('--focus',image.naturalHeight>image.naturalWidth?'81%':'50%')
    credit.textContent=card.name+', '+card.set_name+' · '+card.artist
+   $('pager').title='Artwork: '+credit.textContent
    credit.hidden=false
    artCycle.last=id
    artCycle.illustration=card.illustration_id
@@ -447,7 +449,8 @@ function render(){
  $('empty').hidden=grid||!!pages
  $('emptyText').textContent=emptyText()
  $('empty').classList.toggle('illustrated',!deck.length&&!grid)
- updateArtwork(!deck.length&&!grid)
+ $('work').classList.toggle('sheet-view',!grid&&pages>0)
+ updateArtwork(deck.length>0)
  $('page').hidden=grid||!pages
  $('grid').hidden=!grid
  $('pager').hidden=grid||!pages
