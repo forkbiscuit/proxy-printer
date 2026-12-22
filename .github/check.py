@@ -72,6 +72,11 @@ with sync_playwright() as p:
  t.select_option('#gap','3 mm')
  assert len(js('layout(deck).marks'))==16
  t.select_option('#gap','0')
+ assert js("layout(deck).bleed(0,0,deck[1]).every(x=>x===0)")
+ assert t.locator('.slot img').count()==9
+ click('next')
+ assert t.locator('.slot').first.locator('div, canvas').count()==0
+ click('prev')
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
  dl.value.save_as('/tmp/test.pdf')
@@ -82,6 +87,10 @@ with sync_playwright() as p:
  print('OK')
  pdf=fitz.open('/tmp/test.pdf')
  assert len(pdf)==3
+ assert pdf[0].read_contents().count(b' Do Q')==9
+ assert pdf[1].read_contents().count(b' Do Q')==2
+ assert pdf[1].get_image_info()[0]['width']==745
+ assert abs(pdf[1].get_image_info()[0]['bbox'][0]*25.4/72-13.45)<.001
  assert pdf[0].read_contents().count(b'c h W n')==9
  assert pdf[1].read_contents().count(b'c h W n')==1
  assert 'Island' in pdf[2].get_text()

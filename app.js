@@ -7,6 +7,7 @@ const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print dec
 for(const [i,id] of Object.keys(defaults).entries()){
  const label=make('label',{textContent:labels[i]})
  if(id==='black')label.append(make('small',{textContent:'3 mm · black borders only'}))
+ if(id==='bleed')label.append(make('small',{textContent:'Black borders only'}))
  label.append(make('input',{type:'checkbox',role:'switch',id,checked:defaults[id]}))
  $('checks').append(label)
 }
@@ -320,7 +321,7 @@ function layout(source){
  else marks.push([1,y,left,y],[W-left,y,W-1,y])
  }
  }
- const bleed=(x,y)=>$('bleed').checked?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
+ const bleed=(x,y,c)=>$('bleed').checked&&c.blackBorder?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
  return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').checked,water:$('water').checked,list:$('list').checked,bleed}
 }
 function render(){
@@ -373,14 +374,12 @@ function render(){
  faces.slice(page*n,page*n+n).forEach(({f,c},i)=>{
  const [x,y]=a.pos(i)
  const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
- const [l,t,r,d]=a.bleed(x,y)
+ const [l,t,r,d]=a.bleed(x,y,c)
  b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&c.blackBorder?'black':'white')
  if(l+t+r+d){
- const bleed=make('canvas')
- const source=new Image()
- source.onload=()=>extendEdges(bleed,source,w,h,l,t,r,d,a.black&&c.blackBorder)
- source.src=f.normal
- bleed.style.cssText='position:absolute;pointer-events:none;left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
+ // Extend the solid border, never the picture. One image per card.
+ const bleed=make('div')
+ bleed.style.cssText='background:black;position:absolute;pointer-events:none;left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
  b.append(bleed)
  }
  const img=make('img',{src:f.normal,alt:f.name,style:'background:white'})
