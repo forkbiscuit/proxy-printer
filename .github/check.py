@@ -7,6 +7,12 @@ Image.new('RGB',(745,1040),'#eb5137').save(buf,'PNG')
 def card(name,num='1',set='abc'):
  id=name+num+set
  return dict(highres_image=set!='abc',border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Legendary Creature — Plant' if name=='Bristly Bill, Spine Sower' else 'Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
+fetches={
+ '/cards/mh2/436':'Arid Mesa','/cards/mh2/437':'Marsh Flats','/cards/mh2/438':'Misty Rainforest',
+ '/cards/mh2/439':'Scalding Tarn','/cards/mh2/440':'Verdant Catacombs',
+ '/cards/ons/313':'Bloodstained Mire','/cards/ons/316':'Flooded Strand','/cards/ons/321':'Polluted Delta',
+ '/cards/ons/328':'Windswept Heath','/cards/ons/330':'Wooded Foothills'
+}
 def route(r):
  url=u.urlparse(r.request.url)
  if 'localhost' in url.netloc:return r.continue_()
@@ -19,8 +25,9 @@ def route(r):
  elif 'search' in url.path and 'Veil of Summer' in q.get('q',''):obj=dict(data=[dict(card('Veil of Summer','198','m20'),illustration_id='veil-core')])
  elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
  elif 'search' in url.path and 'Dosan' in q.get('q',''):obj=dict(data=[dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')])
- elif url.path=='/cards/mh3/436':obj=card('Flooded Strand','436','mh3')
- elif url.path=='/cards/mh2/439':obj=card('Scalding Tarn','439','mh2')
+ elif url.path in fetches or url.path=='/cards/mh3/436':
+  _,_,code,number=url.path.split('/')
+  obj=card(fetches.get(url.path,'Flooded Strand'),number,code)
  elif 'named' in url.path and q.get('set')=='3ed':obj=dict(card(q['exact'],set='3ed'),border_color='white')
  elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='new'),illustration_id='different'),dict(card('Vitalize',set='wth'),illustration_id='shared')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
@@ -278,7 +285,7 @@ with sync_playwright() as p:
 
  click('clear')
  add('1 Flooded Strand\n1 Scalding Tarn\n1 Underground Sea')
- assert js('deck.map(c=>c.set)')==['mh3','mh2','3ed']
+ assert js('deck.map(c=>c.set)')==['ons','mh2','3ed']
  assert js('deck[2].border')=='white'
  assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'shared'})).set==='wth'""")
  assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'other',set:'6ed'})).set==='new'""")
@@ -356,3 +363,10 @@ with sync_playwright() as p:
    assert js("getComputedStyle(document.querySelector('.row input')).appearance==='textfield'")
    assert js("document.querySelector('nav').scrollWidth<=document.querySelector('nav').clientWidth")
  print('Compact controls at all tested zoom levels and device widths passed')
+
+ click('clear')
+ add('\n'.join('1 '+name for name in fetches.values()))
+ assert js("deck.map(c=>'/cards/'+c.set+'/'+c.number)")==list(fetches)
+ add('1 Flooded Strand (MH3) 436')
+ assert t.input_value('#input')=='1 Flooded Strand (MH3) 436'
+ print('Ten old-frame fetch defaults and exact printing override passed')

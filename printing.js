@@ -1,7 +1,8 @@
 'use strict'
+// MH2 only includes the enemy fetches. Use the original old frame for the allied cycle.
 const retro=new Map([
- ['bloodstained mire','mh3/435'],['flooded strand','mh3/436'],['polluted delta','mh3/438'],
- ['windswept heath','mh3/440'],['wooded foothills','mh3/441'],
+ ['bloodstained mire','ons/313'],['flooded strand','ons/316'],['polluted delta','ons/321'],
+ ['windswept heath','ons/328'],['wooded foothills','ons/330'],
  ['arid mesa','mh2/436'],['marsh flats','mh2/437'],['misty rainforest','mh2/438'],
  ['scalding tarn','mh2/439'],['verdant catacombs','mh2/440']
 ])
