@@ -21,7 +21,10 @@ def route(r):
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
  elif 'search' in url.path:obj=dict(data=[card('Island','2','new')])
- else:obj=card('Island',url.path.split('/')[-1],url.path.split('/')[-2])
+ else:
+  obj=card('Island',url.path.split('/')[-1],url.path.split('/')[-2])
+  obj.update(artist='Test Artist',set_name=url.path,illustration_id=url.path)
+  obj['image_uris']['art_crop']='https://cards.scryfall.io/png'+url.path
  r.fulfill(json=obj,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'})
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
@@ -31,7 +34,16 @@ with sync_playwright() as p:
  t.route('**/*',route)
  t.goto('http://localhost:8444')
  t.wait_for_selector('#empty')
- assert t.is_visible('#credit')
+ t.wait_for_selector('#credit')
+ first=t.inner_text('#credit')
+ assert 'Test Artist' in first
+ t.reload()
+ t.wait_for_selector('#credit')
+ second=t.inner_text('#credit')
+ assert second!=first
+ t.select_option('#gap','3 mm')
+ assert t.inner_text('#credit')==second
+ t.select_option('#gap','0')
  assert not t.locator('.slot').count()
  t.screenshot(path='/tmp/screen.png')
  click=lambda x:t.locator('#'+x).click()
@@ -50,7 +62,10 @@ with sync_playwright() as p:
  assert not t.is_visible('#picker')
  t.locator('.slot').first.click()
  t.locator('#options .plain').last.click()
- click('clear');t.reload()
+ click('clear')
+ t.wait_for_selector('#credit')
+ assert t.inner_text('#credit') not in (first,second)
+ t.reload()
  add('Island')
  assert js('deck[0].set')=='new'
  assert t.input_value('#input')=='1 Island (NEW) 2'
@@ -149,3 +164,14 @@ with sync_playwright() as p:
  for width in [360,390,768,1440]:
   t.set_viewport_size({'width':width,'height':850})
   assert js('document.documentElement.scrollWidth')==width
+
+ assert js('''(()=>{
+ const saved=artCycle
+ artCycle={remaining:[]}
+ const sequence=Array.from({length:gallery.length*2},()=>artCycle.last=drawArtwork())
+ artCycle=saved
+ return new Set(sequence.slice(0,gallery.length)).size===gallery.length &&
+ new Set(sequence.slice(gallery.length)).size===gallery.length &&
+ sequence.every((v,i)=>i===0||v!==sequence[i-1])
+ })()''')
+ print('Artwork rotation, reload, stable settings, clearing and two full cycles passed')
