@@ -105,6 +105,7 @@ function copyControls(c,copy){
  }
 }
 async function restoreMetadata(){
+ if(deck[0]?.canLead&&deck[0].commander===undefined&&deck[0].qty===1)deck[0].commander=true
  const saved=[...deck,...Object.values(prefs)].filter(c=>c.set&&c.type===undefined)
  if(!saved.length)return
  const ids=[...new Set(saved.map(c=>c.id))]

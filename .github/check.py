@@ -135,8 +135,9 @@ with sync_playwright() as p:
  assert pdf[1].get_image_info()[0]['width']==745
  assert abs(pdf[1].get_image_info()[0]['bbox'][0]*25.4/72-13.45)<.001
  assert pdf[0].read_contents().count(b'c h W n')==9
- assert pdf[1].read_contents().count(b'0 0 63 88 re f')==2
- assert pdf[1].read_contents().count(b'0 g 0 0 63 88 re f')==1
+ assert pdf[1].read_contents().count(b're f*')==2
+ assert pdf[1].read_contents().count(b'0 0 63 88 re f ')==2
+ assert pdf[1].read_contents().count(b'0 g 0 0 63 88 re f ')==1
  assert 'Island' in pdf[2].get_text()
  t.select_option('#black','off')
  assert js('!layout(deck).black')
@@ -165,7 +166,7 @@ with sync_playwright() as p:
  with t.expect_download(timeout=15000) as dl:click('download')
  dl.value.save_as('/tmp/all.pdf')
  allpdf=fitz.open('/tmp/all.pdf')
- assert allpdf[0].read_contents().count(b'0 g 0 0 63 88 re f')==2
+ assert allpdf[0].read_contents().count(b'0 g 0 0 63 88 re f ')==1 and b'1 1 1 rg 0 0 63 88 re f ' in allpdf[0].read_contents()
  assert allpdf[0].read_contents().count(b'c h W n')==2
  t.reload()
  assert t.input_value('#black')=='all'

@@ -213,9 +213,9 @@ async function add(){
  const extras=deck.filter(c=>c.auto)
  deck=[]
  for(const c of result){
- const old=!c.split&&deck.find(x=>!x.split&&x.id===c.id&&x.qty+c.qty<=999)
- if(old)old.qty+=c.qty
- else deck.push(c)
+ const old=deck.at(-1)
+ if(c.split||old?.split||old?.id!==c.id||old.commander!==c.commander||old.qty+c.qty>999){deck.push(c);continue}
+ old.qty+=c.qty
  }
  unresolved=miss
  if($('tokens').checked)deck.push(...extras.filter(x=>!deck.some(c=>c.id===x.id)))
