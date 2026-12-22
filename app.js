@@ -451,6 +451,15 @@ $('reset').onclick=()=>{
  $('scale').value=100
  render()
 }
+function deckFilename(cards){
+ const names=cards.filter(c=>c.commander).map(c=>c.name.split(' // ')[0])
+ const words=names.join(' ').normalize('NFC').replace(/['’](?=\p{Lu})/gu,' ').replace(/['’]/g,'').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)||[]
+ const stem=words.map((word,i)=>{
+  const lower=word.toLowerCase()
+  return i?lower.replace(/^./u,ch=>ch.toUpperCase()):lower
+ }).join('')
+ return (stem?stem+'-':'')+'ProxyDeck.pdf'
+}
 $('download').onclick=async()=>{
  const controller=new AbortController()
  $('progress').showModal()
@@ -460,7 +469,7 @@ $('download').onclick=async()=>{
  const result=await createPDF(a,controller.signal,text=>$('message').textContent=text)
  if(result.low.length)render()
  const url=URL.createObjectURL(result.blob)
- make('a',{href:url,download:'proxies.pdf'}).click()
+ make('a',{href:url,download:deckFilename(deck)}).click()
  setTimeout(()=>URL.revokeObjectURL(url),60000)
  notice(result.low.length?'Lower resolution: '+result.low.join(', '):'PDF ready. Print at actual size (100%).')
  }catch(e){notice(controller.signal.aborted?'Download cancelled.':e.message)}

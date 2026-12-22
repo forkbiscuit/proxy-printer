@@ -137,6 +137,7 @@ with sync_playwright() as p:
  click('prev')
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
+ assert dl.value.suggested_filename=='ProxyDeck.pdf'
  dl.value.save_as('/tmp/test.pdf')
  t.set_viewport_size({'width':375,'height':800})
  assert js('document.documentElement.scrollWidth')==375
@@ -220,6 +221,9 @@ with sync_playwright() as p:
  assert t.locator('.slot img').first.get_attribute('alt')==bill[2:]
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
+ assert dl.value.suggested_filename=='bristlyBillSpineSower-ProxyDeck.pdf'
+ assert js("deckFilename([{commander:true,name:'Tymna the Weaver'},{commander:true,name:'Kraum, Ludevic’s Opus'}])")=='tymnaTheWeaverKraumLudevicsOpus-ProxyDeck.pdf'
+ assert js("deckFilename([{commander:true,name:'Muad’Dib // Back'}])")=='muadDib-ProxyDeck.pdf'
  dl.value.save_as('/tmp/commander.pdf')
  commander_pdf=fitz.open('/tmp/commander.pdf')
  printed=commander_pdf[-1].get_text()
