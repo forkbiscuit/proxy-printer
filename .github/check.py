@@ -434,3 +434,17 @@ with sync_playwright() as p:
  assert js("finishSearch({finishes:['etched','nonfoil']})")==''
  assert js("finishLabel({})")==''
  print('Exclusive foil flag, mixed finishes and filtering passed')
+ for width in [1300,375]:
+  t.set_viewport_size({'width':width,'height':850})
+  assert js("""()=>{
+   const foil=document.querySelector('#options .finish')
+   const low=document.createElement('strong')
+   low.className='low'
+   foil.after(low)
+   const a=getComputedStyle(foil),b=getComputedStyle(low)
+   const matches=['padding','fontSize','fontWeight','lineHeight','borderRadius','margin','display'].every(k=>a[k]===b[k])
+   const distinct=a.backgroundColor!==b.backgroundColor&&a.backgroundColor!=='rgba(0, 0, 0, 0)'
+   low.remove()
+   return matches&&distinct&&!foil.children.length&&getComputedStyle(foil,'::before').content==='none'
+  }""")
+ print('Foil chip matches warning dimensions with separate colour and no icon')

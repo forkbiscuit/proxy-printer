@@ -11,7 +11,6 @@ h1,h2,h3,#emptyText{font-family:var(--display);font-weight:600}
 h1{font-weight:700}
 #summary,#pager,#credit,.row input,.art small,code{font:400 13px/1.5 var(--sans)}
 #summary,#pager,.row input,.art small,textarea,select{font-variant-numeric:tabular-nums}
-.low{font-family:var(--sans)}
 input,textarea,select,button{border-radius:0}
 *{box-sizing:border-box}
 body,h1,h2{margin:0}
@@ -172,14 +171,16 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){#empty.illustrated{height:220px}#empty.illustrated{padding:16px}#empty.illustrated::after{background:linear-gradient(transparent 36%,#0b130df5)}}
 #quality{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;background:#fff4d7;color:#733d06;padding:8px 24px;max-height:116px;overflow:auto;font-size:14px}
 #quality button{padding:3px 0;color:inherit;font-weight:400;text-decoration:underline;text-underline-offset:3px;text-align:left;overflow-wrap:anywhere}
-.low{display:flex;align-items:center;gap:5px;width:fit-content;max-width:100%;padding:4px 7px;background:#ffda82;color:#492900;font-size:13px;font-weight:700;line-height:1.3;border-radius:0;margin:4px 0}
+.low,.finish{font-family:var(--sans);display:flex;align-items:center;gap:5px;width:fit-content;max-width:100%;padding:4px 7px;font-size:13px;font-weight:700;line-height:1.3;border-radius:0;margin:4px 0}
+.low{background:#ffda82;color:#492900}
+.finish{background:#bceee2;color:#004d45}
 .low::before,#quality strong::before{content:"!";background:#492900;color:#ffda82;clip-path:polygon(50% 0,100% 100%,0 100%);display:inline-grid;place-items:end center;width:16px;height:15px;font:bold 11px/12px Arial;flex:none}
 #quality strong{display:flex;align-items:center;gap:6px}
 #quality{background:#ffe5a8;color:#492900}
 
 #checks label:has(#black){order:-1;min-height:38px;margin-bottom:12px}
 #checks label:has(#crop){border-top:1px solid var(--rule);padding-top:12px;min-height:46px}
-@media(max-width:400px){.low{font-size:12px;padding:4px;gap:3px}#picker{padding:16px}}
+@media(max-width:400px){.low,.finish{font-size:12px;padding:4px;gap:3px}#picker{padding:16px}}
 @media(max-width:760px){#quality{padding:8px 14px}}
 
 #tools,#copies{display:flex;align-items:center;gap:12px}
@@ -226,4 +227,3 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
  .cardGroup{--card-width:clamp(144px,calc(50vw - 22px),172px);column-gap:12px}
 }
 
-#options .finish{display:block;margin-top:3px;font:600 13px/1.4 var(--sans);color:#00675e}
