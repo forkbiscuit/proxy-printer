@@ -52,6 +52,7 @@ function applyZoom(){
  $('plusZoom').disabled=zoom>=250
 }
 function bindViews(){
+ .onclick=undoRemoval
  for(let z=50;z<=250;z+=25)$('zoom').add(new Option(z+'%',z))
  $('zoom').onchange=e=>setZoom(+e.target.value)
  $('minusZoom').onclick=()=>setZoom(viewState[workMode()].zoom-25)
@@ -80,20 +81,53 @@ function groupCards(){
  }
  if(!sorted.length)$('grid').textContent='No cards added.'
 }
+const removals=[]
+function removeCopy(c){
+ const index=deck.indexOf(c)
+ if(index<0||c.qty!==1)return
+ deck.splice(index,1)
+ // Keep token printings and quantities if their last source leaves the deck.
+ const needed=new Set(deck.filter(x=>!x.auto).flatMap(x=>x.tokens||[]))
+ const extras=deck.filter(x=>x.auto&&!needed.has(x.origin))
+ deck=deck.filter(x=>!extras.includes(x))
+ removals.push({c,index,extras})
+ syncEditor()
+ render()
+ if(!c.auto&&$('tokens').disabled)syncTokens()
+ $('undoRemoval').focus({preventScroll:true})
+}
+function undoRemoval(){
+ const item=removals.pop()
+ if(!item)return
+ const {c,index,extras}=item
+ if(!c.auto||!deck.some(x=>x.auto&&x.origin===c.origin))deck.splice(index,0,c)
+ for(const token of extras){
+  if(!deck.some(x=>x.origin===token.origin||x.id===token.id))deck.push(token)
+ }
+ syncEditor()
+ render()
+ if(!c.auto&&$('tokens').checked)syncTokens()
+}
 function cardTile(c){
  const box=make('div'),b=art(c,()=>choose(c))
  b.append(make('div',{textContent:c.name}),printingLabel(c,c.basic&&$('skip').checked?' · Skipped':''))
  const row=make('div',{className:'row'})
  const update=v=>{
   const i=deck.indexOf(c)
-  if(!v){deck.splice(i,1);if(!deck.some(x=>!x.auto))deck=[]}
-  else deck[i]={...c,qty:Math.min(999,Math.max(1,Math.floor(v)))}
+  if(i<0)return
+  deck[i]={...c,qty:Math.min(999,Math.max(1,Math.floor(v)))}
   syncEditor();render()
-  if(!v&&!c.auto)syncTokens()
  }
  const count=make('input',{type:'number',min:1,max:999,value:c.qty,onchange:e=>update(Number(e.target.value)||1)})
  count.setAttribute('aria-label','Quantity of '+c.name)
- row.append(make('button',{textContent:'−',title:'Decrease quantity',disabled:c.qty<=1,onclick:()=>update(c.qty-1)}),count,make('button',{textContent:'+',title:'Increase quantity',onclick:()=>update(c.qty+1)}),make('button',{textContent:'×',title:'Remove '+c.name,onclick:()=>update(0)}))
+ const single=c.qty===1
+ const less=make('button',{title:single?'Remove '+c.name:'Decrease quantity',onclick:()=>single?removeCopy(c):update(c.qty-1)})
+ less.setAttribute('aria-label',less.title)
+ if(single){
+  less.className='trash'
+  less.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>'
+ }else less.textContent='−'
+ row.append(less,count,make('button',{textContent:'+',title:'Increase quantity',disabled:c.qty>=999,onclick:()=>update(c.qty+1)}))
  box.append(b,row)
  if(c.set&&c.qty>1)box.append(make('button',{className:'plain split',textContent:'Split copies',onclick:()=>splitCopies(c)}))
  return box
@@ -172,6 +206,9 @@ function render(){
  updateArtwork(deck.length>0)
  $('page').hidden=grid||!pages
  $('grid').hidden=!grid
+ const last=removals.at(-1)?.c
+ $('removed').hidden=!last
+ $('removed').firstElementChild.textContent=last?last.name+' removed.':''
  $('pager').hidden=grid||!pages
  $('tools').hidden=!deck.length
  $('sortLabel').hidden=!grid

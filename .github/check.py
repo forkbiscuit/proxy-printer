@@ -302,3 +302,28 @@ with sync_playwright() as p:
  t.select_option('#black','off')
  assert t.locator('.slot .scanClip').count()==0
  print('Biorhythm SLC 58 preview, four black PDF corners, intact interior and Off passed')
+ click('clear')
+ add('2 Nyxbloom Ancient')
+ click('cards')
+ assert t.locator('.row button').count()==2
+ assert not t.locator('.trash').count()
+ t.locator('.row button').first.click()
+ assert t.locator('.row input').input_value()=='1'
+ assert t.locator('.trash svg').count()==1
+ original=t.input_value('#input')
+ t.get_by_role('button',name='Remove Nyxbloom Ancient').click()
+ assert not js('deck.length') and t.input_value('#input')==''
+ assert t.is_visible('#undoRemoval')
+ click('undoRemoval')
+ assert t.input_value('#input')==original and not t.is_visible('#removed')
+ t.locator('.row button').last.click()
+ assert not t.locator('.trash').count()
+ click('clear')
+ add('1 Vitalize\n1 Nyxbloom Ancient\n1 Sol Ring')
+ original=t.input_value('#input')
+ t.get_by_role('button',name='Remove Nyxbloom Ancient').click()
+ t.get_by_role('button',name='Remove Vitalize').click()
+ click('undoRemoval')
+ click('undoRemoval')
+ assert t.input_value('#input')==original
+ print('Quantity controls, last-card deletion and ordered multi-level undo passed')

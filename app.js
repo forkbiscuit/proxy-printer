@@ -180,6 +180,7 @@ function syncEditor(){
 }
 function editing(){
  const pending=$('input').value!==applied
+ $('undoRemoval').disabled=pending||busy
  $('add').textContent=deck.length?'Update deck':'Add cards'
  $('work').inert=busy||pending&&deck.length>0
  $('download').disabled=pending||busy||$('tokens').disabled||!deck.length||!layout(deck).faces.length
@@ -222,7 +223,7 @@ async function add(){
  syncEditor()
  $('input').scrollTop=0
  notice(miss.length?miss.length+' unresolved. Check the names, printings or connection and retry.':'')
- resetScroll();undo=null
+ resetScroll();undo=null;removals.length=0
  if($('tokens').checked)await syncTokens()
  if(miss.length)notice(miss.length+' unresolved at the end of the list. Those cards will not print.')
  }catch(e){notice(e.message)}
@@ -437,7 +438,7 @@ async function updateArtwork(hasDeck){
 }
 
 function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':'Add cards to preview your sheet.'}
-$('clear').onclick=()=>{if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
+$('clear').onclick=()=>{removals.length=0;if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
 $('cards').onclick=()=>{grid=true;render()}
 $('preview').onclick=()=>{grid=false;render()}
 bindViews()

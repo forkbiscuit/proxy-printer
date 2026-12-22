@@ -93,7 +93,12 @@ nav{padding:0 24px;background:#f8f9f9;border-bottom:1px solid var(--rule);min-he
 .art:hover img,.art[aria-pressed=true] img{outline:3px solid var(--accent)}
 .row{margin-top:6px;gap:5px}
 .row input{width:50px;border:1px solid var(--rule);height:32px;text-align:center}
-.row button:last-child{margin-left:auto}
+.row input{flex:1;min-width:0}
+.trash{display:grid;place-items:center}
+.trash:hover,.trash:focus-visible{color:var(--accent)}
+#removed{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 18px;background:var(--paper);border-top:1px solid var(--rule);font-size:14px}
+#removed span{overflow-wrap:anywhere;max-height:4.35em;overflow:auto}
+#undoRemoval{color:var(--accent);padding:8px}
 dialog{border:none;border-radius:0;color:inherit;padding:26px;width:min(540px,94vw);max-height:88dvh}
 dialog::backdrop{background:#15161985}
 form{float:right;margin-left:12px}
