@@ -75,10 +75,37 @@ function printedTitle(c){
  return c.flavor_name||c.printed_name||(c.card_faces?.some(f=>f.flavor_name||f.printed_name)
  ?c.card_faces.map(f=>f.flavor_name||f.printed_name||f.name).join(' // '):c.name)
 }
+// Read section boundaries before flattening the imported decklist.
+function importLines(text){
+ const lines=[],commanders=[],groups=[]
+ let section='',lastSection='',start=true
+ for(const raw of text.split(/\r\n?|\n/)){
+  const line=raw.trim()
+  if(!line){start=true;section='';continue}
+  const heading=line.match(/^(?:\/\/\s*|#\s*)?(deck|mainboard|sideboard|commanders?|companion|maybeboard|about|tokens|lands|creatures|spells|artifacts|instants|sorceries|enchantments|planeswalkers):?$/i)
+  if(heading){section=lastSection=heading[1].toLowerCase();start=true;continue}
+  if(/^(?:\/\/|#)/.test(line))continue
+  if(start){groups.push([]);start=false}
+  const tagged=/\s+\*CMDR\*/i.test(line)
+  const entry=line.replace(/\s+\*CMDR\*/ig,'').trim()
+  groups.at(-1).push(entry)
+  if(tagged||section.startsWith('commander'))commanders.push(entry)
+  else lines.push(entry)
+ }
+ const tail=groups.at(-1)||[]
+ const unlabelled=!lastSection||['deck','mainboard'].includes(lastSection)
+ const isolated=!commanders.length&&unlabelled&&groups.length>1&&tail.length===1&&/^1x?\s+/i.test(tail[0])
+ return {lines:commanders.concat(lines),isolated}
+}
+function commanderEligible(c){
+ const front=c.card_faces?.[0]||c
+ const type=front.type_line||''
+ return /Legendary.*Creature/i.test(type)||/can be your commander/i.test(front.oracle_text||c.oracle_text||'')
+}
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:printedTitle(f),...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:printedTitle(c),canonical:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
+ return {canLead:commanderEligible(c),blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:printedTitle(c),canonical:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
@@ -128,10 +155,10 @@ async function resolveLines(lines,report){
  continue
  }
  let c=(p.set&&deck.find(x=>x.set===p.set&&x.number===p.num&&clean(x.name)===clean(p.name)))||data.find(c=>matches(c,p))
- if(c?.faces){result.push({...c,qty:p.qty,auto:false});continue}
+ if(c?.faces){const source=data.find(raw=>matches(raw,p));result.push({...c,canLead:c.canLead??(source&&commanderEligible(source)),qty:p.qty,auto:false});continue}
  if(!p.set){
  const pref=prefs[clean(p.name)]
- if(pref?.id){result.push({...pref,qty:p.qty});continue}
+ if(pref?.id){result.push({...pref,canLead:pref.canLead??(c&&commanderEligible(c)),qty:p.qty});continue}
  if(/^(plains|island|swamp|mountain|forest|wastes)$/i.test(p.name)){
  try{const z=await query('/cards/named?exact='+encodeURIComponent(p.name)+'&set=slz');if(z&&compact(z))c=z}catch{}
  }
@@ -167,7 +194,7 @@ if(deck.length&&!$('input').value)syncEditor()
 async function add(){
  if(busy)return
  if(/^https?:\/\//im.test($('input').value.trim())){notice('Paste the card names or import a text file.');return}
- const lines=$('input').value.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(?:\/\/|#|(?:deck|mainboard|sideboard|commander|companion|maybeboard|about|tokens|lands|creatures|spells|artifacts|instants|sorceries|enchantments|planeswalkers):?$)/i.test(s))
+ const {lines,isolated}=importLines($('input').value)
  if(!lines.length){notice('Enter at least one card name.');return}
  busy=true
  editing()
@@ -178,6 +205,8 @@ async function add(){
  try{
  const {result,miss}=await resolveLines(lines,i=>notice('Checking '+i+' of '+lines.length+'…'))
  if(!result.length&&miss.length){notice('No cards matched. Check the list or connection and retry.');return}
+ // A final singleton after a blank line is the Moxfield commander convention.
+ if(isolated&&!miss.includes(lines.at(-1))&&result.at(-1)?.canLead)result.unshift(result.pop())
  const extras=deck.filter(c=>c.auto)
  deck=[]
  for(const c of result){
@@ -188,6 +217,7 @@ async function add(){
  unresolved=miss
  if($('tokens').checked)deck.push(...extras.filter(x=>!deck.some(c=>c.id===x.id)))
  syncEditor()
+ $('input').scrollTop=0
  notice(miss.length?miss.length+' unresolved. Check the names, printings or connection and retry.':'')
  page=0;undo=null
  if($('tokens').checked)await syncTokens()

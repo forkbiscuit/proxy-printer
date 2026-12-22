@@ -6,7 +6,7 @@ buf=io.BytesIO()
 Image.new('RGB',(745,1040),'#eb5137').save(buf,'PNG')
 def card(name,num='1',set='abc'):
  id=name+num+set
- return dict(highres_image=set!='abc',border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
+ return dict(highres_image=set!='abc',border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Legendary Creature — Plant' if name=='Bristly Bill, Spine Sower' else 'Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
 def route(r):
  url=u.urlparse(r.request.url)
  if 'localhost' in url.netloc:return r.continue_()
@@ -188,3 +188,27 @@ with sync_playwright() as p:
  sequence.every((v,i)=>i===0||v!==sequence[i-1])
  })()''')
  print('Artwork rotation, reload, stable settings, clearing and two full cycles passed')
+
+ click('reset')
+ bill='1 Bristly Bill, Spine Sower'
+ main='1 Vitalize\n1 Vorinclex, Monstrous Raider\n1 Wild Growth\n1 Worldly Tutor\n1 Zopandrel, Hunger Dominus'
+ add(main+'\n\n'+bill)
+ assert t.input_value('#input').startswith(bill+' (')
+ assert t.locator('.slot img').first.get_attribute('alt')==bill[2:]
+ click('list')
+ with t.expect_download(timeout=15000) as dl:click('download')
+ dl.value.save_as('/tmp/commander.pdf')
+ commander_pdf=fitz.open('/tmp/commander.pdf')
+ printed=commander_pdf[-1].get_text()
+ assert printed.index('Bristly Bill')<printed.index('Vitalize')
+ click('clear')
+ t.set_input_files('#file',{'name':'export.txt','mimeType':'text/plain','buffer':(main+'\r\n  \r\n'+bill+'\r\n').encode()})
+ t.wait_for_function('deck.length===6&&!busy')
+ assert t.input_value('#input').startswith(bill)
+ for suffix in ['\n'+bill,'\n\n1 Lightning Bolt','\n\nSideboard\n'+bill]:
+  add(main+suffix)
+  assert t.input_value('#input').startswith('1 Vitalize')
+ for suffix in ['\nCommander\n'+bill,'\n'+bill+' *CMDR*']:
+  add(main+suffix)
+  assert t.input_value('#input').startswith(bill)
+ print('Commander order passed for paste, file, PDF and ordinary lists')
