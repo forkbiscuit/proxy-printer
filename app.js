@@ -257,8 +257,23 @@ function layout(source){
  const pos=i=>[left+i%cols*(w+g),top+Math.floor(i/cols)*(h+g)]
  const marks=[]
  if($('crop').checked){
- for(let j=0;j<cols;j++)for(const x of [left+j*(w+g),left+j*(w+g)+w])marks.push([x,1,x,top],[x,H-top,x,H-1])
- for(let j=0;j<rows;j++)for(const y of [top+j*(h+g),top+j*(h+g)+h])marks.push([1,y,left,y],[W-left,y,W-1,y])
+ // Shared trim edges are drawn once when adjacent cards touch.
+ const cuts=(count,offset,span)=>{
+ const positions=new Set()
+ for(let i=0;i<count;i++){
+ const start=offset+i*(span+g)
+ for(const edge of [start,start+span])positions.add(Number(edge.toFixed(5)))
+ }
+ return positions
+ }
+ for(const x of cuts(cols,left,w)){
+ if(x>left+.001&&x<W-left-.001)marks.push([x,1,x,H-1])
+ else marks.push([x,1,x,top],[x,H-top,x,H-1])
+ }
+ for(const y of cuts(rows,top,h)){
+ if(y>top+.001&&y<H-top-.001)marks.push([1,y,W-1,y])
+ else marks.push([1,y,left,y],[W-left,y,W-1,y])
+ }
  }
  const bleed=(x,y)=>$('bleed').checked?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
  return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').checked,water:$('water').checked,list:$('list').checked,bleed}
@@ -331,7 +346,7 @@ function render(){
  })
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox',[0,0,W,H].join(' '))
- svg.innerHTML=a.marks.map(([x,y,u,v])=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="#999" stroke-width=".15"/>').join('')
+ svg.innerHTML=a.marks.map(([x,y,u,v])=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="#999" stroke-width=".12"/>').join('')
  sheet.append(svg)
 }
 let loading=true

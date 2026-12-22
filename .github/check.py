@@ -36,7 +36,7 @@ with sync_playwright() as p:
  add('Island')
  assert js('deck[0].set')=='slz'
  t.locator('.slot').first.click()
- t.locator('#options .plain').first.click()
+ t.locator('#options .plain').last.click()
  click('clear');t.reload()
  add('Island')
  assert js('deck[0].set')=='new'
@@ -47,6 +47,10 @@ with sync_playwright() as p:
  assert js('deck[2].set')=='xyz'
  click('clear');add('9 Birds of Paradise\n1 Island')
  click('tokens');t.wait_for_function('deck.length===3')
+ assert len(js('layout(deck).marks'))==12
+ t.select_option('#gap','3 mm')
+ assert len(js('layout(deck).marks'))==16
+ t.select_option('#gap','0')
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
  dl.value.save_as('/tmp/test.pdf')
