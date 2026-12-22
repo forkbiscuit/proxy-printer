@@ -502,3 +502,22 @@ async function syncTokens(){
  finally{if(job===tokenTask){$('tokens').disabled=false;render()}}
 }
 $('tokens').onchange=()=>syncTokens()
+
+// Close on deliberate backdrop clicks, never on a drag that starts inside.
+for(const dialog of [$('picker'),$('saved'),$('guide'),$('moxDialog')]){
+ let startedOutside=false
+ function outside(event){
+ const box=dialog.getBoundingClientRect()
+ return event.target===dialog&&(event.clientX<box.left||event.clientX>=box.right||
+ event.clientY<box.top||event.clientY>=box.bottom)
+ }
+ dialog.addEventListener('pointerdown',event=>{
+ startedOutside=event.button===0&&outside(event)
+ })
+ dialog.addEventListener('pointercancel',()=>{startedOutside=false})
+ dialog.addEventListener('click',event=>{
+ if(startedOutside&&outside(event))dialog.close()
+ startedOutside=false
+ })
+ dialog.addEventListener('close',()=>{startedOutside=false})
+}

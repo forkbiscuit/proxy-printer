@@ -37,11 +37,21 @@ with sync_playwright() as p:
  add('Island')
  assert js('deck[0].set')=='slz'
  t.locator('.slot').first.click()
+ t.locator('#filter').click()
+ assert t.is_visible('#picker')
+ t.mouse.down();t.mouse.move(5,5,steps=5);t.mouse.up()
+ assert t.is_visible('#picker')
+ t.mouse.click(5,5)
+ assert not t.is_visible('#picker')
+ t.locator('.slot').first.click()
  t.locator('#options .plain').last.click()
  click('clear');t.reload()
  add('Island')
  assert js('deck[0].set')=='new'
  assert t.input_value('#input')=='1 Island (NEW) 2'
+ click('manage')
+ t.mouse.click(5,5)
+ assert not t.is_visible('#saved')
  click('manage')
  t.locator('#savedList button').click()
  t.locator('#saved form button').click()
