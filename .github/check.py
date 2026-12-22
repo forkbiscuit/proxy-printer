@@ -22,6 +22,7 @@ def route(r):
  elif 'named' in url.path and q.get('set')=='3ed':obj=dict(card(q['exact'],set='3ed'),border_color='white')
  elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='wth'),illustration_id='shared')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
+ elif url.path=='/cards/slc/58':obj=dict(card('Biorhythm','58','slc'),border_color='borderless',full_art=True)
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
  elif 'search' in url.path and 'Forest' in q.get('q',''):obj=dict(data=[dict(card('Forest',str(i),'art'),illustration_id=str(i)) for i in range(1,15)])
@@ -280,3 +281,24 @@ with sync_playwright() as p:
  assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'shared'})).set==='wth'""")
  assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'other',set:'6ed'})).set==='6ed'""")
  print('Zoom measurements, retro fetches, Revised duals and illustration matching passed')
+
+ click('clear')
+ click('reset')
+ click('preview')
+ add('1 Biorhythm (SLC) 0058')
+ assert t.locator('.slot .scanClip').count()==1
+ assert js("getComputedStyle(document.querySelector('.trim')).backgroundColor")=='rgb(0, 0, 0)'
+ assert js("useCorners(layout(deck),{fullArt:true,blackBorder:false})")
+ assert not js("useCorners(layout(deck),{border:'white',fullArt:false})")
+ with t.expect_download(timeout=15000) as dl:click('download')
+ dl.value.save_as('/tmp/biorhythm.pdf')
+ with fitz.open('/tmp/biorhythm.pdf') as proof:
+  assert proof[0].read_contents().count(b'c h W n')==1
+  pix=proof[0].get_pixmap(matrix=fitz.Matrix(4,4))
+  for x in (.3,62.7):
+   for y in (.3,87.7):
+    assert max(pix.pixel(round((13.45+x)*288/25.4),round((7.7+y)*288/25.4)))<10
+  assert pix.pixel(round(15.45*288/25.4),round(9.7*288/25.4))[0]>200
+ t.select_option('#black','off')
+ assert t.locator('.slot .scanClip').count()==0
+ print('Biorhythm SLC 58 preview, four black PDF corners, intact interior and Off passed')

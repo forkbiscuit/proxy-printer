@@ -3,7 +3,10 @@
 // trim box and use paper white outside the curve, including for cached decks.
 function isZeta(c){return c.set==='slz'}
 function blackFrame(c){return !isZeta(c)&&c.blackBorder}
-function useCorners(layout,c){return layout.black&&(layout.allCorners||blackFrame(c))}
+// A full-art scan needs an opaque backing, but its artwork must never be sampled as a border.
+function useCorners(layout,c){
+ return layout.black&&(layout.allCorners||blackFrame(c)||(!isZeta(c)&&c.fullArt))
+}
 function scanInset(c,w){return isZeta(c)&&Number(c.number)===71?w*0.45/63:0}
 function lowScan(width,height){return width<740||height<1030}
 // Millimetres throughout the layout. Each PDF page has one conversion to points.

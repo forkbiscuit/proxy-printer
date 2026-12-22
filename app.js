@@ -8,7 +8,7 @@ for(const [i,id] of Object.keys(defaults).entries()){
  const label=make('label',{textContent:labels[i]})
  if(id==='black'){
  const select=make('select',{id})
- select.add(new Option('3 mm · Black borders','auto'))
+ select.add(new Option('3 mm · Auto','auto'))
  select.add(new Option('3 mm · All cards','all'))
  select.add(new Option('Off','off'))
  label.append(select)
