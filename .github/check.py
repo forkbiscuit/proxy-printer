@@ -336,3 +336,18 @@ with sync_playwright() as p:
  add('1 Veil of Summer (MB2) 75')
  assert t.input_value('#input')=='1 Veil of Summer (MB2) 75'
  print('Veil of Summer black fallback and exact white request passed')
+ click('clear')
+ add('1 Nyxbloom Ancient\n2 Vorinclex, Monstrous Raider')
+ for width in [1440,1024,768,390,320]:
+  t.set_viewport_size({'width':width,'height':850})
+  for level in [50,100,150,250]:
+   t.select_option('#zoom',str(level))
+   assert js('document.documentElement.scrollWidth')==width
+   assert js('''()=>[...document.querySelectorAll('.stepper')].every(s=>{
+     const parts=Array.from(s.children,e=>e.getBoundingClientRect())
+     return parts.every(r=>r.height===32&&r.width>=24)&&parts[0].right===parts[1].left&&parts[1].right===parts[2].left
+   })''')
+   assert js('''()=>new Set([...document.querySelectorAll('.cardGroup .row')].map(r=>r.getBoundingClientRect().height)).size===1''')
+   assert js("getComputedStyle(document.querySelector('.row input')).appearance==='textfield'")
+   assert js("document.querySelector('nav').scrollWidth<=document.querySelector('nav').clientWidth")
+ print('Compact controls at all tested zoom levels and device widths passed')

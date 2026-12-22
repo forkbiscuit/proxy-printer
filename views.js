@@ -51,7 +51,16 @@ function applyZoom(){
  $('minusZoom').disabled=zoom<=50
  $('plusZoom').disabled=zoom>=250
 }
+function controlIcon(button,action){
+ const paths={
+  minus:'M4 10h12',plus:'M4 10h12M10 4v12',
+  trash:'M3 5h14M8 5V2.5h4V5M5 5l.75 12h8.5L15 5M8.5 8.5v5m3-5v5',
+  prev:'M12 5l-5 5 5 5',next:'M8 5l5 5-5 5'
+ }
+ button.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[action]+'"/></svg>'
+}
 function bindViews(){
+ for(const [id,icon] of Object.entries({minusZoom:'minus',plusZoom:'plus',prev:'prev',next:'next'}))controlIcon($(id),icon)
  $("undoRemoval").onclick=undoRemoval
  for(let z=50;z<=250;z+=25)$('zoom').add(new Option(z+'%',z))
  $('zoom').onchange=e=>setZoom(+e.target.value)
@@ -111,7 +120,10 @@ function undoRemoval(){
 function cardTile(c){
  const box=make('div'),b=art(c,()=>choose(c))
  b.append(make('div',{textContent:c.name}),printingLabel(c,c.basic&&$('skip').checked?' · Skipped':''))
- const row=make('div',{className:'row'})
+ const actions=make('div',{className:'actions'})
+ const row=make('div',{className:'row stepper'})
+ row.setAttribute('role','group')
+ row.setAttribute('aria-label',c.name+' quantity')
  const update=v=>{
   const i=deck.indexOf(c)
   if(i<0)return
@@ -123,13 +135,15 @@ function cardTile(c){
  const single=c.qty===1
  const less=make('button',{title:single?'Remove '+c.name:'Decrease quantity',onclick:()=>single?removeCopy(c):update(c.qty-1)})
  less.setAttribute('aria-label',less.title)
- if(single){
-  less.className='trash'
-  less.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>'
- }else less.textContent='−'
- row.append(less,count,make('button',{textContent:'+',title:'Increase quantity',disabled:c.qty>=999,onclick:()=>update(c.qty+1)}))
- box.append(b,row)
- if(c.set&&c.qty>1)box.append(make('button',{className:'plain split',textContent:'Split copies',onclick:()=>splitCopies(c)}))
+ if(single)less.className='trash'
+ const more=make('button',{title:'Increase quantity',disabled:c.qty>=999,onclick:()=>update(c.qty+1)})
+ more.setAttribute('aria-label',more.title)
+ controlIcon(less,single?'trash':'minus')
+ controlIcon(more,'plus')
+ row.append(less,count,more)
+ actions.append(row)
+ box.append(b,actions)
+ if(c.set&&c.qty>1)actions.append(make('button',{className:'plain split',textContent:'Split copies',onclick:()=>splitCopies(c)}))
  return box
 }
 function drawSheet(a,start){
