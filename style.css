@@ -225,3 +225,5 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){
  .cardGroup{--card-width:clamp(144px,calc(50vw - 22px),172px);column-gap:12px}
 }
+
+#options .finish{display:block;margin-top:3px;font:600 13px/1.4 var(--sans);color:#00675e}

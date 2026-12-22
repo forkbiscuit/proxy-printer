@@ -29,7 +29,7 @@ def route(r):
  if url.path=='/cards/sld/2404':obj=dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')
  elif url.path=='/cards/sld/1675':obj=swallows()
  elif 'search' in url.path and '!"Birds of Paradise"' in q.get('q',''):
-  obj=dict(data=[swallows(),card('Birds of Paradise','71','slz'),card('Birds of Paradise','165','m12')])
+  obj=dict(data=[dict(swallows(),finishes=['foil']),dict(card('Birds of Paradise','71','slz'),finishes=['nonfoil']),dict(card('Birds of Paradise','165','m12'),finishes=['nonfoil','foil'])])
  elif url.path=='/cards/mb2/75' or q.get('exact')=='Veil of Summer':obj=dict(card('Veil of Summer','75','mb2'),border_color='white',illustration_id='veil-mb2')
  elif 'search' in url.path and 'Veil of Summer' in q.get('q',''):obj=dict(data=[dict(card('Veil of Summer','198','m20'),illustration_id='veil-core')])
  elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
@@ -419,3 +419,16 @@ with sync_playwright() as p:
  assert js("rulesName({canonical:'Fire // Ice'})==='Fire // Ice'")
  assert js("sameCard(deck[0],{canonical:'Birds of Paradise',oracle:'ordinary'})")
  print('Reversible alias lookup, both printing directions and distinct face names passed')
+
+ t.locator('#grid .art').first.click()
+ t.locator('#options .finish').first.wait_for()
+ assert t.locator('#options .finish').all_text_contents()==['Foil only','Foil available']
+ t.fill('#filter','foil')
+ assert t.locator('#options .art').count()==2
+ t.fill('#filter','foil only')
+ assert t.locator('#options .art').count()==1 and 'SLD #1675' in t.inner_text('#options')
+ assert js("finishLabel({finishes:['etched']})")=='Etched foil only'
+ assert js("finishLabel({finishes:['nonfoil','etched']})")=='Etched foil available'
+ assert js("finishLabel({finishes:['foil','etched']})")=='Foil & etched foil only'
+ assert js("finishLabel({})")==''
+ print('Finish availability labels and picker filtering passed')

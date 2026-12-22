@@ -155,5 +155,13 @@ async function restoreMetadata(){
 }
 function metadata(c){
  const front=c.card_faces?.[0]||c
- return {type:front.type_line||c.type_line||'',border:c.border_color,fullArt:!!(c.full_art||c.border_color==='borderless'||c.frame_effects?.includes('extendedart')),illustration:front.illustration_id||c.illustration_id}
+ return {finishes:c.finishes,type:front.type_line||c.type_line||'',border:c.border_color,fullArt:!!(c.full_art||c.border_color==='borderless'||c.frame_effects?.includes('extendedart')),illustration:front.illustration_id||c.illustration_id}
+}
+
+// Finish availability belongs to the printing, independent of the scan.
+function finishLabel({finishes=[]}){
+ const foil=finishes.includes('foil'),etched=finishes.includes('etched')
+ if(!foil&&!etched)return ''
+ const label=foil&&etched?'Foil & etched foil':etched?'Etched foil':'Foil'
+ return label+(finishes.includes('nonfoil')?' available':' only')
 }
