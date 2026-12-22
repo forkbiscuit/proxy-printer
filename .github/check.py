@@ -144,3 +144,8 @@ with sync_playwright() as p:
  add('Island (SLD) 2404')
  assert js('!deck.length')
  print('Alternate names and optional all-card corners passed')
+ assert js("getComputedStyle(document.querySelector('#add')).borderRadius==='0px'")
+ assert js("getComputedStyle(document.body).colorScheme==='light'")
+ for width in [360,390,768,1440]:
+  t.set_viewport_size({'width':width,'height':850})
+  assert js('document.documentElement.scrollWidth')==width
