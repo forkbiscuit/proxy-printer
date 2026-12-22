@@ -65,7 +65,7 @@ function parse(line){
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.image_status==='lowres'||c.image_status==='placeholder'}
+ return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
@@ -92,7 +92,7 @@ async function resolveLines(lines,report){
  report?.(i+batch.indexOf(p)+1)
  if(!p.qty||p.qty>999||!p.name){miss.push(p.line);continue}
  if(clean(p.name)==='back'){
- result.push({qty:p.qty,id:'back',name:'Card back',faces:[{name:'Card back',large:backURL,normal:backURL}]})
+ result.push({qty:p.qty,id:'back',low:true,name:'Card back',faces:[{name:'Card back',large:backURL,normal:backURL}]})
  continue
  }
  let c=(p.set&&deck.find(x=>x.set===p.set&&x.number===p.num&&clean(x.name)===clean(p.name)))||data.find(c=>matches(c,p))
@@ -130,6 +130,7 @@ function editing(){
  $('add').textContent=deck.length?'Update deck':'Add cards'
  $('work').inert=busy||pending&&deck.length>0
  $('download').disabled=pending||busy||$('tokens').disabled||!deck.length||!layout(deck).faces.length
+ for(const button of $('quality').querySelectorAll('button'))button.disabled=pending||busy
  $('changeNote').hidden=!pending||!deck.length
 }
 if(deck.length&&!$('input').value)syncEditor()
@@ -210,7 +211,27 @@ $('input').onkeydown=e=>{
 }
 let prefs=Object.create(null)
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))}catch{}
-const size=c=>c.set?c.set.toUpperCase()+' #'+c.number+(c.low?' · Low resolution':''):'Card back'
+const code=c=>c.set?c.set.toUpperCase()+' #'+c.number:'Card back'
+const size=c=>code(c)+(c.low?' · Low resolution':'')
+function printingLabel(c,extra=''){
+ const label=make('small',{textContent:code(c)+extra})
+ if(c.low)label.append(make('strong',{className:'low',textContent:'Low resolution'}))
+ return label
+}
+function showQuality(cards){
+ const panel=$('quality')
+ const flagged=[...new Map(cards.filter(c=>c.low).map(c=>[c.id,c])).values()]
+ panel.replaceChildren()
+ panel.hidden=!flagged.length
+ if(!flagged.length)return
+ const title=make('strong',{textContent:'Low resolution ('+flagged.length+')'})
+ panel.append(title)
+ for(const c of flagged){
+ const text=c.set?c.name+' ('+code(c)+')':c.name
+ const item=c.set?make('button',{className:'plain',textContent:text,onclick:()=>choose(c),title:'Change printing',disabled:$('input').value!==applied||busy}):make('span',{textContent:text})
+ panel.append(item)
+ }
+}
 const cache=new Map()
 function storePreference(key,x){
  const next={...prefs}
@@ -278,7 +299,7 @@ async function choose(c){
  const wrap=make('div')
  const b=art(x,()=>change(x))
  b.setAttribute('aria-pressed',x.id===c.id)
- b.append(make('div',{textContent:x.setName}),make('small',{textContent:size(x)}))
+ b.append(make('div',{textContent:x.setName}),printingLabel(x))
  wrap.append(b,make('button',{className:'plain',textContent:prefs[key]?.id===x.id?'Remove preference':'Save as preferred',onclick:()=>save(prefs[key]?.id===x.id?null:x)}))
  $('options').append(wrap)
  }
@@ -327,6 +348,7 @@ function layout(source){
 function render(){
  persist()
  const a=layout(deck)
+ showQuality(a.cards)
  const {W,H,w,h,faces,n}=a
  const pages=Math.ceil(faces.length/n)
  page=Math.min(page,Math.max(0,pages-1))
@@ -352,7 +374,7 @@ function render(){
  for(const c of deck){
  if(c.auto&&!$("tokens").checked)continue
  const box=make('div'),b=art(c,()=>choose(c))
- b.append(make('div',{textContent:c.name}),make('small',{textContent:size(c)+(c.basic&&$('skip').checked?' · Skipped':'')}))
+ b.append(make('div',{textContent:c.name}),printingLabel(c,c.basic&&$('skip').checked?' · Skipped':''))
  const row=make('div',{className:'row'})
  const update=v=>{
  const i=deck.indexOf(c)
@@ -387,6 +409,12 @@ function render(){
  const img=make('img',{alt:f.name,style:'background:white'})
  // The small JPEG can contain black pixels in otherwise transparent corners.
  const urls=[...new Set([f.png,f.large,f.normal].filter(Boolean))]
+ img.onload=()=>{
+ if(!b.isConnected||c.low||!lowScan(img.naturalWidth,img.naturalHeight))return
+ c.low=true
+ b.title=f.name+' · '+size(c)
+ showQuality(a.cards)
+ }
  img.onerror=()=>{if(urls.length)img.src=urls.shift()}
  img.src=urls.shift()
  if(a.black&&blackFrame(c)){
@@ -432,6 +460,7 @@ $('download').onclick=async()=>{
  try{
  const a=layout(deck)
  const result=await createPDF(a,controller.signal,text=>$('message').textContent=text)
+ if(result.low.length)render()
  const url=URL.createObjectURL(result.blob)
  make('a',{href:url,download:'proxies.pdf'}).click()
  setTimeout(()=>URL.revokeObjectURL(url),60000)

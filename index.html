@@ -5,7 +5,7 @@
 <title>Proxy Printer · MTG</title>
 <link rel="icon" href="mark.svg">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <header><img src="mark.svg" width="34" alt=""><h1>Proxy Printer</h1><button class="plain" id="manage" hidden>Preferences</button><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled>Download PDF</button></header>
 <main>
 <aside>
@@ -26,7 +26,7 @@
 </aside>
 <article>
 <nav><div class="tabs"><button aria-pressed="true" id="preview">Sheet preview</button><button id="cards" aria-pressed="false">Cards</button></div><span id="summary"></span><button id="clear" hidden class="plain">Clear</button></nav>
-<div id="work"><div id="empty"><span id="emptyText"></span><small id="credit" hidden>Forest, Unhinged · John Avon</small></div><div id="page"></div><div id="grid" hidden></div></div>
+<div id="quality" role="status" hidden></div><div id="work"><div id="empty"><span id="emptyText"></span><small id="credit" hidden>Forest, Unhinged · John Avon</small></div><div id="page"></div><div id="grid" hidden></div></div>
 <div id="pager"><button id="prev" aria-label="Previous sheet">‹</button><span id="counter"></span><button id="next" aria-label="Next sheet">›</button></div>
 </article>
 </main>
@@ -35,10 +35,10 @@
 <dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Print guide</h2>
 <h3>Adding cards</h3><p>Enter one card per line, with an optional quantity, set and collector number. Try <code>2 Lightning Bolt (LEA) 161</code>. Paste an Arena or Moxfield list, or import plain text. Unmatched lines stay in the editor.</p>
 <p>Enter a token or emblem by name, <code>back</code> for a card back, or a single set code such as <code>ELD</code> for a whole set. Both faces of double-sided cards print separately.</p>
-<h3>Choosing artwork</h3><p>Select a card on the sheet to browse printings. Use Cards to edit quantities. Saved preferences apply to future imports in this browser. Explicit set choices take priority, then your preferences, then Zeta for basic lands. The PDF uses the best available scan. Older or newly released cards may have lower resolution.</p>
+<h3>Choosing artwork</h3><p>Select a card on the sheet to browse printings. Use Cards to edit quantities. Saved preferences apply to future imports in this browser. Explicit set choices take priority, then your preferences, then Zeta for basic lands. The PDF uses the best available scan. Low resolution flags identify scans marked below high resolution by Scryfall, placeholders and images below 740 × 1030 pixels. Select a flagged printing to look for a sharper version.</p>
 <p>Include tokens adds one copy of each linked token type. Check Cards for quantities. Cards without token links in Scryfall may need manual additions.</p><h3>Cutting and sizing</h3><p>Print at actual size (100%) on matching paper. Each card is 63 × 88 mm at default scale. For black-bordered cards only, black corners fill the area outside a 3 mm radius. Bleed extends solid black borders up to 1.5 mm into available space. White-bordered, borderless and full-art cards keep their original edges. Choose a 3 mm gap for full bleed.</p>
 <p>For personal playtesting only. This site is not approved or endorsed by Wizards of the Coast.</p></dialog>
 <dialog id="picker"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="title"></h2><p id="preference"></p><input type="search" id="filter" placeholder="Filter by set, number or artist" aria-label="Filter printings"><div id="options"></div></dialog>
 <dialog id="progress"><h2>Preparing PDF</h2><p id="message" role="status"></p><button id="cancel">Cancel</button></dialog>
-<script src="pdf.js?v=9"></script><script src="app.js?v=9"></script>
+<script src="pdf.js?v=10"></script><script src="app.js?v=10"></script>
 </html>

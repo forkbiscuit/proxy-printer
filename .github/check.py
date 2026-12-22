@@ -6,7 +6,7 @@ buf=io.BytesIO()
 Image.new('RGB',(745,1040),'#eb5137').save(buf,'PNG')
 def card(name,num='1',set='abc'):
  id=name+num+set
- return dict(border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
+ return dict(highres_image=set!='abc',border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
 def route(r):
  url=u.urlparse(r.request.url)
  if 'localhost' in url.netloc:return r.continue_()
@@ -61,6 +61,12 @@ with sync_playwright() as p:
  assert js("!prefs.island")
  add('1 Island (NEW) 2\nIsland (abc) 1')
  assert js('deck[1].set')=='abc'
+ assert 'Low resolution (1)' in t.inner_text('#quality')
+ assert 'Island (ABC #1)' in t.inner_text('#quality')
+ click('cards')
+ assert t.locator('#grid .low').count()==1
+ click('preview')
+ assert js("lowScan(488,680)&&!lowScan(744,1039)")
  click('mox');t.fill('#url','https://moxfield.com/decks/test');click('loadMox')
  t.wait_for_function('deck.length===3')
  assert js('deck[2].set')=='xyz'
@@ -108,6 +114,7 @@ with sync_playwright() as p:
  click('preview')
  add('Birds of Paradise (SLZ) 0071\nIsland (SLZ) 368')
  assert t.locator('.scanClip').count()==2
+ assert not t.is_visible('#quality')
  with t.expect_download(timeout=15000) as dl:click('download')
  dl.value.save_as('/tmp/zeta.pdf')
  zeta=fitz.open('/tmp/zeta.pdf')

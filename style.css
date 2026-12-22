@@ -104,3 +104,7 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 #empty.illustrated::before{content:"";position:absolute;inset:0;z-index:-1;background:center 53% / cover no-repeat url("https://api.scryfall.com/cards/unh/140?format=image&version=art_crop");opacity:.16}
 #credit{position:absolute;right:22px;bottom:16px;font-size:12px;font-weight:400;color:#424745}
 @media(max-width:760px){#empty.illustrated{height:220px}#credit{right:14px;bottom:10px}}
+#quality{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;background:#fff4d7;color:#733d06;padding:8px 24px;max-height:116px;overflow:auto;font-size:14px}
+#quality button{padding:3px 0;color:inherit;font-weight:400;text-decoration:underline;text-underline-offset:3px;text-align:left;overflow-wrap:anywhere}
+.low{display:block;color:#923808;font-size:13px}
+@media(max-width:760px){#quality{padding:8px 14px}}

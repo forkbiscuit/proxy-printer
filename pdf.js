@@ -4,6 +4,7 @@
 function isZeta(c){return c.set==='slz'}
 function blackFrame(c){return !isZeta(c)&&c.blackBorder}
 function scanInset(c,w){return isZeta(c)&&Number(c.number)===71?w*0.45/63:0}
+function lowScan(width,height){return width<740||height<1030}
 // Millimetres throughout the layout. Each PDF page has one conversion to points.
 async function createPDF(a,signal,report){
  const {W,H,w,h,n,faces,black}=a
@@ -40,7 +41,7 @@ async function createPDF(a,signal,report){
  const original=await response.blob()
  bitmap=await createImageBitmap(original)
  let {width,height}=bitmap
- if(width<740||c.low)low.add(f.name)
+ if(lowScan(width,height)||c.low){c.low=true;low.add(f.name)}
  let filter='/DCTDecode',stream=original
  if(original.type!=='image/jpeg'){
  const canvas=document.createElement('canvas')
