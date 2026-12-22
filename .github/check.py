@@ -13,6 +13,12 @@ fetches={
  '/cards/ons/313':'Bloodstained Mire','/cards/ons/316':'Flooded Strand','/cards/ons/321':'Polluted Delta',
  '/cards/ons/328':'Windswept Heath','/cards/ons/330':'Wooded Foothills'
 }
+def swallows():
+ c=card('Birds of Paradise // Birds of Paradise','1675','sld')
+ c.pop('oracle_id')
+ images=c.pop('image_uris')
+ c['card_faces']=[dict(name='Birds of Paradise',flavor_name=alias,image_uris=images) for alias in ('African Swallow','European Swallow')]
+ return c
 def route(r):
  url=u.urlparse(r.request.url)
  if 'localhost' in url.netloc:return r.continue_()
@@ -21,6 +27,9 @@ def route(r):
   return r.fulfill(body=buf.getvalue(),content_type='image/png')
  q=dict(u.parse_qsl(url.query))
  if url.path=='/cards/sld/2404':obj=dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')
+ elif url.path=='/cards/sld/1675':obj=swallows()
+ elif 'search' in url.path and '!"Birds of Paradise"' in q.get('q',''):
+  obj=dict(data=[swallows(),card('Birds of Paradise','71','slz'),card('Birds of Paradise','165','m12')])
  elif url.path=='/cards/mb2/75' or q.get('exact')=='Veil of Summer':obj=dict(card('Veil of Summer','75','mb2'),border_color='white',illustration_id='veil-mb2')
  elif 'search' in url.path and 'Veil of Summer' in q.get('q',''):obj=dict(data=[dict(card('Veil of Summer','198','m20'),illustration_id='veil-core')])
  elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
@@ -392,3 +401,21 @@ with sync_playwright() as p:
  click('mix')
  assert t.locator('#grid .row').count()==7
  print('Identical printing grouping, quantity edits, sheet order and mixing passed')
+
+ click('clear')
+ click('preview')
+ t.set_viewport_size({'width':1300,'height':900})
+ alias='African Swallow // European Swallow'
+ add('1 '+alias+' (SLD) 1675')
+ t.reload()
+ t.locator('.slot').first.click()
+ assert t.inner_text('#title')==alias+' (Birds of Paradise)'
+ t.locator('#options .art').filter(has_text='SLZ #71').click()
+ assert t.input_value('#input')=='1 Birds of Paradise (SLZ) 71'
+ click('cards')
+ t.locator('#grid .art').first.click()
+ t.locator('#options .art').filter(has_text='SLD #1675').click()
+ assert t.input_value('#input')=='1 '+alias+' (SLD) 1675'
+ assert js("rulesName({canonical:'Fire // Ice'})==='Fire // Ice'")
+ assert js("sameCard(deck[0],{canonical:'Birds of Paradise',oracle:'ordinary'})")
+ print('Reversible alias lookup, both printing directions and distinct face names passed')

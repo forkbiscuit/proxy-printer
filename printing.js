@@ -45,7 +45,27 @@ function category(c){
  }
  return 'Other'
 }
-function sameCard(x,y){return x.oracle&&y.oracle?x.oracle===y.oracle:clean(x.canonical||x.name)===clean(y.canonical||y.name)}
+// Reversible printings can repeat the same rules name on both faces and
+// lack a top-level Oracle ID. Keep genuine two-name cards distinct.
+function rulesName(c){
+ const name=c.canonical||c.name
+ const faces=name.split(' // ')
+ return faces.length===2&&clean(faces[0])===clean(faces[1])?faces[0]:name
+}
+function sameCard(x,y){
+ if(x.oracle&&x.oracle===y.oracle)return true
+ if(x.oracle&&y.oracle&&rulesName(x)===x.canonical&&rulesName(y)===y.canonical)return false
+ return clean(rulesName(x))===clean(rulesName(y))
+}
+function printingQuery(c){
+ const name=rulesName(c)
+ const exact='!"'+name.replaceAll('"','')+'"'
+ if(!c.oracle||name!==(c.canonical||c.name))return exact
+ const oracle='oracleid:'+c.oracle
+ // Include reversible variants in a regular card's picker as well.
+ if(name.includes(' // ')||c.auto||/\bToken\b/.test(c.type))return oracle
+ return '('+oracle+' or '+exact+')'
+}
 function copies(c){return deck.filter(x=>sameCard(x,c)).reduce((sum,x)=>sum+x.qty,0)}
 function replacement(x,c,qty){
  return {...x,qty,auto:c.auto,origin:c.origin,commander:c.commander,split:c.split}

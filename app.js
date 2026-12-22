@@ -70,7 +70,7 @@ function parse(line){
  const m=mtgo?[null,mtgo[3],mtgo[1],mtgo[2]]:s.match(/^(.+?)\s+\(([\w]+)\)(?:\s+(\S+))?$/)
  return {line,qty:count?Number(count[1]):1,name:(m?m[1]:s).replace(/[’‘]/g,"'"),set:m?.[2]?.toLowerCase(),num:m?.[3]?.replace(/^0+(?=\d+$)/,'')}
 }
-// A renamed print shares its oracle identity with the original card.
+// Keep the displayed title separate from the rules name.
 function printedTitle(c){
  return c.flavor_name||c.printed_name||(c.card_faces?.some(f=>f.flavor_name||f.printed_name)
  ?c.card_faces.map(f=>f.flavor_name||f.printed_name||f.name).join(' // '):c.name)
@@ -267,7 +267,15 @@ $('input').onkeydown=e=>{
  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();add()}
 }
 let prefs=Object.create(null)
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))}catch{}
+try{
+ Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))
+ for(const [key,card] of Object.entries(prefs)){
+  const original=clean(rulesName(card))
+  if(key===original||key!==clean(card.canonical||card.name))continue
+  prefs[original]??=card
+  delete prefs[key]
+ }
+}catch{}
 const code=c=>c.set?c.set.toUpperCase()+' #'+c.number:'Card back'
 const warning=()=>make('strong',{className:'low',textContent:'Low resolution'})
 const size=c=>code(c)+(c.low?' · Low resolution':'')
@@ -322,13 +330,14 @@ async function choose(c,copy=0,entries=printingEntries(c)){
  if(!c.set)return
  const token=++selection
  $('title').textContent=c.name
- if(c.canonical&&c.canonical!==c.name)$('title').append(make('small',{textContent:' ('+c.canonical+')'}))
+ const original=rulesName(c)
+ if(original!==c.name)$('title').append(make('small',{textContent:' ('+original+')'}))
  $('filter').value=''
  copyControls(c,entries)
  $('picker').showModal()
  $('picker').scrollTop=0
  $('options').textContent='Loading printings…'
- const key=clean(c.canonical||c.name)
+ const key=clean(original)
  const change=x=>changePrinting(c,x,copy,$('scope')?.value||'one',entries)
  function preference(){
  const pref=prefs[key]
@@ -346,11 +355,13 @@ async function choose(c,copy=0,entries=printingEntries(c)){
  preference()
  $('filter').oninput=null
  try{
- const q=c.oracle?'oracleid:'+c.oracle:'!"'+c.name+'"'
+ const q=printingQuery(c)
  if(!cache.has(q))cache.set(q,(await search(q)).map(x=>compact(x)).filter(Boolean))
  if(token!==selection)return
- const list=cache.get(q)
- if(!list.some(x=>x.id===c.id))list.unshift(c)
+ const list=cache.get(q).slice()
+ for(const item of [c,...deck]){
+  if(sameCard(c,item)&&!list.some(x=>x.id===item.id))list.unshift(item)
+ }
  const mix=$('mix')
  if(mix){mix.disabled=list.length<2;mix.onclick=()=>mixCopies(c,list,entries)}
  function show(){
