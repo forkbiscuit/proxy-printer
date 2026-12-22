@@ -207,7 +207,8 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
  --card-width:166px;display:grid;grid-template-columns:repeat(auto-fill,max(82px,calc(var(--card-width) * var(--zoom))));
  align-items:start;gap:0 20px
 }
-.cardGroup>div{min-width:0;display:grid;grid-row:span 2;grid-template-rows:subgrid;align-self:stretch;container-type:inline-size}
+.cardGroup>div{min-width:0;display:grid;grid-row:span 2;grid-template-rows:subgrid;align-self:stretch}
+.cardGroup .art,.actions{container-type:inline-size}
 .cardGroup .art{font-size:14px;line-height:1.35;margin:0 0 10px}
 .cardGroup .art img{margin-bottom:10px}
 .cardGroup .art small{display:block;margin:3px 0 0;font-size:13px}
@@ -217,7 +218,7 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 @container (max-width:115px){
  .row{grid-template-columns:24px minmax(0,1fr) 24px}
  .row input{font-size:13px}
- .cardGroup .art,.cardGroup .art small,.split{font-size:12px}
+ .cardGroup .art>div,.cardGroup .art small,.split{font-size:12px}
  .cardGroup .low{font-size:11px;padding:3px;gap:2px}
 }
 @media(pointer:coarse){:root{--control-height:40px}}

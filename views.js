@@ -36,7 +36,7 @@ function setZoom(value){
  const state=viewState[workMode()]
  const work=workArea()
  const oldHeight=work.scrollHeight,oldWidth=work.scrollWidth
- const fraction=(work.scrollTop+work.clientHeight/2)/oldHeight
+ const fraction=work.scrollTop===0?0:(work.scrollTop+work.clientHeight/2)/oldHeight
  const horizontal=(work.scrollLeft+work.clientWidth/2)/oldWidth
  state.zoom=Math.max(50,Math.min(250,value))
  applyZoom()
