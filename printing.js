@@ -24,8 +24,10 @@ async function defaultPrint(c){
  const candidates=(await search('oracleid:'+c.oracle_id)).filter(x=>!x.flavor_name&&compact(x)&&(!x.games||x.games.includes('paper')))
  if(duals.has(name))return candidates.find(x=>x.border_color==='white')||c
  if(c.border_color==='white'){
-  const same=candidates.filter(x=>x.border_color==='black'&&c.illustration_id&&c.illustration_id===x.illustration_id)
-  return same.find(x=>x.highres_image)||same[0]||c
+  const black=candidates.filter(x=>x.border_color==='black')
+  const same=black.filter(x=>c.illustration_id&&c.illustration_id===x.illustration_id)
+  const best=prints=>prints.find(x=>x.highres_image&&!x.promo)||prints.find(x=>x.highres_image)||prints[0]
+  return best(same)||best(black)||c
  }
  return candidates.find(x=>x.highres_image&&x.border_color==='black')||candidates.find(x=>x.highres_image)||c
 }

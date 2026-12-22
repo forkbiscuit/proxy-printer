@@ -15,12 +15,14 @@ def route(r):
   return r.fulfill(body=buf.getvalue(),content_type='image/png')
  q=dict(u.parse_qsl(url.query))
  if url.path=='/cards/sld/2404':obj=dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')
+ elif url.path=='/cards/mb2/75' or q.get('exact')=='Veil of Summer':obj=dict(card('Veil of Summer','75','mb2'),border_color='white',illustration_id='veil-mb2')
+ elif 'search' in url.path and 'Veil of Summer' in q.get('q',''):obj=dict(data=[dict(card('Veil of Summer','198','m20'),illustration_id='veil-core')])
  elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
  elif 'search' in url.path and 'Dosan' in q.get('q',''):obj=dict(data=[dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')])
  elif url.path=='/cards/mh3/436':obj=card('Flooded Strand','436','mh3')
  elif url.path=='/cards/mh2/439':obj=card('Scalding Tarn','439','mh2')
  elif 'named' in url.path and q.get('set')=='3ed':obj=dict(card(q['exact'],set='3ed'),border_color='white')
- elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='wth'),illustration_id='shared')])
+ elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='new'),illustration_id='different'),dict(card('Vitalize',set='wth'),illustration_id='shared')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
  elif url.path=='/cards/slc/58':obj=dict(card('Biorhythm','58','slc'),border_color='borderless',full_art=True)
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
@@ -279,7 +281,7 @@ with sync_playwright() as p:
  assert js('deck.map(c=>c.set)')==['mh3','mh2','3ed']
  assert js('deck[2].border')=='white'
  assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'shared'})).set==='wth'""")
- assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'other',set:'6ed'})).set==='6ed'""")
+ assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'other',set:'6ed'})).set==='new'""")
  print('Zoom measurements, retro fetches, Revised duals and illustration matching passed')
 
  click('clear')
@@ -327,3 +329,10 @@ with sync_playwright() as p:
  click('undoRemoval')
  assert t.input_value('#input')==original
  print('Quantity controls, last-card deletion and ordered multi-level undo passed')
+
+ click('clear')
+ add('1 Veil of Summer')
+ assert t.input_value('#input')=='1 Veil of Summer (M20) 198'
+ add('1 Veil of Summer (MB2) 75')
+ assert t.input_value('#input')=='1 Veil of Summer (MB2) 75'
+ print('Veil of Summer black fallback and exact white request passed')
