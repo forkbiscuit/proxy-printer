@@ -52,7 +52,7 @@ function applyZoom(){
  $('plusZoom').disabled=zoom>=250
 }
 function bindViews(){
- .onclick=undoRemoval
+ $("undoRemoval").onclick=undoRemoval
  for(let z=50;z<=250;z+=25)$('zoom').add(new Option(z+'%',z))
  $('zoom').onchange=e=>setZoom(+e.target.value)
  $('minusZoom').onclick=()=>setZoom(viewState[workMode()].zoom-25)
