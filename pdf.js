@@ -41,6 +41,7 @@ async function createPDF(a,signal,report){
  if(!response.ok)continue
  const original=await response.blob()
  bitmap=await createImageBitmap(original)
+ const colour=frameColour(bitmap,c)
  let {width,height}=bitmap
  if(lowScan(width,height)||c.low){c.low=true;low.add(f.name)}
  let filter='/DCTDecode',stream=original
@@ -49,7 +50,7 @@ async function createPDF(a,signal,report){
  canvas.width=width
  canvas.height=height
  const ctx=canvas.getContext('2d')
- ctx.fillStyle=useCorners(a,c)?'black':'white'
+ ctx.fillStyle=useCorners(a,c)?'rgb('+colour.join(',')+')':'white'
  ctx.fillRect(0,0,width,height)
  ctx.drawImage(bitmap,0,0)
  const rgba=ctx.getImageData(0,0,width,height).data
@@ -60,7 +61,7 @@ async function createPDF(a,signal,report){
  }
  const id=serial++
  object(id,'/Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter '+filter,stream)
- return id
+ return {id,colour}
  }catch{signal.throwIfAborted()}finally{bitmap?.close()}
  }
  throw Error('Could not download '+f.name+' ('+(c.set||'back')+'). Retry or choose another printing.')
@@ -89,23 +90,24 @@ async function createPDF(a,signal,report){
  report('Preparing '+faces.length+' images…')
  await Promise.all([worker(),worker(),worker()])
  for(let i=0;i<n&&i+p<faces.length;i++){
- const id=await images.get(faces[i+p].f.normal)
+ const {id,colour}=await images.get(faces[i+p].f.normal)
  refs.add('/I'+id+' '+id+' 0 R')
  const [x,y]=a.pos(i)
- const [l,t,r,b]=a.bleed(x,y,faces[i+p].c)
+ const [l,t,r,b]=a.bleed(x,y,i,Math.min(n,faces.length-p))
+ const ink=colour.every(v=>!v)?'0 g':colour.map(v=>num(v/255)).join(' ')+' rg'
  const draw=(u,v,dx,dy)=>'q '+u+' 0 0 '+v+' '+dx+' '+dy+' cm /I'+id+' Do Q\n'
  body+='q 1 0 0 1 '+num(x)+' '+num(H-y-h)+' cm\n'
- if(l+t+r+b)body+=['0 g',-l,-b,w+l+r,h+t+b,'re f\n'].join(' ')
+ if(l+t+r+b)body+=[ink,-l,-b,w+l+r,h+t+b,'re 0 0',w,h,'re f*\n'].join(' ')
  const print=faces[i+p].c
  const inset=scanInset(print,w)
  if(isZeta(print)&&!useCorners(a,print))body+='1 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
- else if(useCorners(a,print))body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ else if(useCorners(a,print))body+=ink+' 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
  body+=draw(w+2*inset,h+2*inset,-inset,-inset)
- if(a.water)body+='1 g '+w*.23+' '+h*.06+' '+w*.54+' '+w*.095+' re f\n'+text(w*.30,h*.06+w*.025,w*.065,'Playtest Card')
+ if(a.water)body+='1 g '+w*.23+' '+h*.475+' '+w*.54+' '+w*.095+' re f\n'+text(w*.30,h*.475+w*.025,w*.065,'Playtest Card')
  body+='Q\n'
  }
- body+='0.63 G 0.12 w\n'
- for(const [x,y,u,v] of a.marks)body+=[x,H-y,'m',u,H-v,'l S\n'].join(' ')
+ body+='0.09 w\n'
+ for(const [x,y,u,v,kind] of a.guides(Math.min(n,faces.length-p)))body+=[kind==='bleed'?'0.72 G':'0.52 G',x,H-y,'m',u,H-v,'l S\n'].join(' ')
  page(body+'Q',[...refs].join(' '))
  }
  if(a.list){

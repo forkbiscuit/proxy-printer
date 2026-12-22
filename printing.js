@@ -1,0 +1,126 @@
+'use strict'
+const retro=new Map([
+ ['bloodstained mire','mh3/435'],['flooded strand','mh3/436'],['polluted delta','mh3/438'],
+ ['windswept heath','mh3/440'],['wooded foothills','mh3/441'],
+ ['arid mesa','mh2/436'],['marsh flats','mh2/437'],['misty rainforest','mh2/438'],
+ ['scalding tarn','mh2/439'],['verdant catacombs','mh2/440']
+])
+const duals=new Set(['badlands','bayou','plateau','savannah','scrubland','taiga','tropical island','tundra','underground sea','volcanic island'])
+const autoPrints=new Map()
+async function defaultPrint(c){
+ const name=clean(c.name)
+ const fetchland=retro.get(name)
+ if(fetchland){
+  const variant=await query('/cards/'+fetchland)
+  if(variant&&clean(variant.name)===name&&compact(variant))return variant
+ }
+ if(duals.has(name)){
+  const revised=await query('/cards/named?set=3ed&exact='+encodeURIComponent(c.name))
+  if(revised?.border_color==='white'&&compact(revised))return revised
+  if(c.border_color==='white')return c
+ }
+ if(!c.oracle_id||c.set==='slz'||c.flavor_name)return c
+ if(c.border_color!=='white'&&c.image_status!=='lowres'&&!duals.has(name))return c
+ const candidates=(await search('oracleid:'+c.oracle_id)).filter(x=>!x.flavor_name&&compact(x)&&(!x.games||x.games.includes('paper')))
+ if(duals.has(name))return candidates.find(x=>x.border_color==='white')||c
+ if(c.border_color==='white'){
+  const same=candidates.filter(x=>x.border_color==='black'&&c.illustration_id&&c.illustration_id===x.illustration_id)
+  return same.find(x=>x.highres_image)||same[0]||c
+ }
+ return candidates.find(x=>x.highres_image&&x.border_color==='black')||candidates.find(x=>x.highres_image)||c
+}
+async function preferredDefault(c){
+ if(!autoPrints.has(c.id))autoPrints.set(c.id,defaultPrint(c).catch(()=>{autoPrints.delete(c.id);return c}))
+ return autoPrints.get(c.id)
+}
+function category(c){
+ if(c.commander)return 'Commander'
+ if(c.auto||/\bToken\b/.test(c.type))return 'Tokens'
+ const type=(c.type||'').split(' — ')[0]
+ for(const key of ['Land','Creature','Planeswalker','Battle','Artifact','Enchantment','Instant','Sorcery']){
+  if(type.includes(key))return key==='Sorcery'?'Sorceries':key+'s'
+ }
+ return 'Other'
+}
+function sameCard(x,y){return x.oracle&&y.oracle?x.oracle===y.oracle:clean(x.canonical||x.name)===clean(y.canonical||y.name)}
+function copies(c){return deck.filter(x=>sameCard(x,c)).reduce((sum,x)=>sum+x.qty,0)}
+function replacement(x,c,qty){
+ return {...x,qty,auto:c.auto,origin:c.origin,commander:c.commander,split:c.split}
+}
+function changePrinting(c,x,copy,scope){
+ const index=deck.indexOf(c)
+ if(index<0)return
+ if(scope==='all'){
+  deck=deck.map(old=>sameCard(old,c)?replacement(x,old,old.qty):old)
+ }else if(scope==='group'||c.qty===1)deck[index]=replacement(x,c,c.qty)
+ else{
+  const parts=[]
+  if(copy>0)parts.push({...c,qty:copy})
+  parts.push({...replacement(x,c,1),split:true})
+  if(c.qty>copy+1)parts.push({...c,qty:c.qty-copy-1})
+  deck.splice(index,1,...parts)
+ }
+ finishChoice()
+}
+function finishChoice(){
+ $('picker').close()
+ syncEditor()
+ render()
+ if($('tokens').checked)syncTokens()
+}
+function splitCopies(c,versions){
+ const index=deck.indexOf(c)
+ if(index<0)return
+ const choices=[c]
+ const original=versions?.find(x=>x.id===c.id)||c
+ const seen=new Set([original.illustration||c.id])
+ for(const x of [...(versions||[])].sort((a,b)=>Number(a.low)-Number(b.low))){
+  const key=x.illustration||x.id
+  if(x.id===c.id||seen.has(key))continue
+  choices.push(x)
+  seen.add(key)
+  if(choices.length===c.qty)break
+ }
+ const items=Array.from({length:c.qty},(_,i)=>({...replacement(choices[i%choices.length],c,1),split:true}))
+ deck.splice(index,1,...items)
+ finishChoice()
+ notice(versions?choices.length+' different artworks across '+items.length+' copies.':items.length+' copies ready to edit separately.')
+}
+function copyControls(c,copy){
+ const box=$('copies')
+ box.replaceChildren()
+ const total=copies(c)
+ box.hidden=total<2
+ if(total<2)return
+ const select=make('select',{id:'scope'})
+ select.add(new Option('This copy','one'))
+ if(c.qty>1&&c.qty<total)select.add(new Option('This group ('+c.qty+')','group'))
+ select.add(new Option('All '+total+' copies','all'))
+ const label=make('label',{textContent:'Change'})
+ label.append(select)
+ box.append(label)
+ if(c.qty>1){
+  box.append(make('button',{textContent:'Split into '+c.qty+' copies',onclick:()=>splitCopies(c)}))
+  box.append(make('button',{id:'mix',textContent:'Mix artwork',disabled:true,title:'Keep the first copy and use distinct illustrations for the rest'}))
+ }
+}
+async function restoreMetadata(){
+ const saved=[...deck,...Object.values(prefs)].filter(c=>c.set&&c.type===undefined)
+ if(!saved.length)return
+ const ids=[...new Set(saved.map(c=>c.id))]
+ for(let i=0;i<ids.length;i+=75){
+  try{
+   const {data}=await query('/cards/collection',{identifiers:ids.slice(i,i+75).map(id=>({id}))})
+   for(const old of saved){
+    const raw=data.find(x=>x.id===old.id)
+    if(raw)Object.assign(old,metadata(raw))
+   }
+  }catch{continue}
+ }
+ try{localStorage.setItem('preferences',JSON.stringify(prefs))}catch{}
+ if(!busy)render()
+}
+function metadata(c){
+ const front=c.card_faces?.[0]||c
+ return {type:front.type_line||c.type_line||'',border:c.border_color,fullArt:!!(c.full_art||c.border_color==='borderless'||c.frame_effects?.includes('extendedart')),illustration:front.illustration_id||c.illustration_id}
+}

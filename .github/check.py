@@ -20,6 +20,7 @@ def route(r):
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
+ elif 'search' in url.path and 'Forest' in q.get('q',''):obj=dict(data=[dict(card('Forest',str(i),'art'),illustration_id=str(i)) for i in range(1,15)])
  elif 'search' in url.path:obj=dict(data=[card('Island','2','new')])
  else:
   obj=card('Island',url.path.split('/')[-1],url.path.split('/')[-2])
@@ -61,7 +62,7 @@ with sync_playwright() as p:
  assert js('deck[0].set')=='slz'
  assert not t.is_visible('#credit')
  assert art and art in js("getComputedStyle(document.querySelector('#work')).backgroundImage")
- assert js("getComputedStyle(document.querySelector('#page')).backgroundColor")== 'rgb(255, 255, 255)'
+ assert js("getComputedStyle(document.querySelector('.sheet')).backgroundColor")== 'rgb(255, 255, 255)'
  click('cards')
  assert js("getComputedStyle(document.querySelector('#work')).backgroundImage")=='none'
  click('preview')
@@ -104,14 +105,20 @@ with sync_playwright() as p:
  click('add');t.wait_for_function('!busy')
  assert js('deck[0].qty===9')
  click('tokens');t.wait_for_function('deck.length===3')
- assert len(js('layout(deck).marks'))==12
+ guides=js('layout(deck).guides(9)')
+ assert {g[-1] for g in guides}=={'corner','trim','bleed'}
+ assert max(abs(x-u)+abs(y-v) for x,y,u,v,k in guides if k=='corner')<2.5
  t.select_option('#gap','3 mm')
- assert len(js('layout(deck).marks'))==16
+ assert js('layout(deck).bleed(13,8,0)').count(1.5)==4
  t.select_option('#gap','0')
- assert js("layout(deck).bleed(0,0,deck[1]).every(x=>x===0)")
- assert t.locator('.slot img').count()==9
+ assert t.locator('.sheet').count()==2
+ assert t.locator('.slot img').count()==11
  click('next')
- assert t.locator('.slot').first.locator('div:not(.scanClip), canvas').count()==0
+ t.wait_for_function('currentSheet()===1')
+ click('water')
+ assert js('currentSheet()')==1
+ assert '88 mm' not in t.inner_text('#counter')
+ assert t.locator('.sheet').last.locator('.bleed').count()==2
  click('prev')
  click('list')
  with t.expect_download(timeout=15000) as dl:click('download')
@@ -212,3 +219,48 @@ with sync_playwright() as p:
   add(main+suffix)
   assert t.input_value('#input').startswith(bill)
  print('Commander order passed for paste, file, PDF and ordinary lists')
+
+ click('cards')
+ assert t.locator('#grid h2').first.inner_text().startswith('Commander')
+ t.select_option('#sort','name')
+ assert t.locator('#grid h2').first.inner_text().startswith('Commander')
+ assert js('deck[1].name')=='Vitalize'
+ assert t.locator('#grid .cardGroup').last.locator('img').first.get_attribute('alt')=='Vitalize'
+ click('clear')
+ add('10 Forest')
+ click('preview')
+ t.locator('.slot').nth(3).click()
+ assert t.input_value('#scope')=='one'
+ t.locator('#options .art').nth(1).click()
+ assert js('deck.map(c=>c.qty)')==[3,1,6]
+ assert js('deck[1].set')=='art'
+ t.locator('.slot').first.click()
+ t.select_option('#scope','all')
+ t.locator('#options .art').nth(2).click()
+ assert js('new Set(deck.map(x=>x.id)).size')==1
+ assert js('layout(deck).faces.length')==10
+ click('clear')
+ add('10 Forest')
+ t.locator('.slot').first.click()
+ click('mix')
+ assert js('new Set(deck.map(x=>x.id)).size')==10
+ assert len(t.input_value('#input').splitlines())==10
+ t.reload()
+ assert js('deck.length')==10
+ click('plusZoom')
+ assert t.input_value('#zoom')=='125'
+ assert t.input_value('#scale')=='100'
+ click('cards')
+ assert t.input_value('#zoom')=='100'
+ click('plusZoom')
+ assert t.input_value('#zoom')=='125'
+ assert js('''()=>{
+ const swatch=document.createElement('canvas')
+ swatch.width=126;swatch.height=176
+ const ctx=swatch.getContext('2d')
+ ctx.fillStyle='rgb(17,19,20)'
+ ctx.fillRect(0,0,126,176)
+ return frameColour(swatch,{blackBorder:true}).join()==='17,19,20'&&
+ frameColour(swatch,{fullArt:true}).join()==='0,0,0'
+ }''')
+ print('Commander grouping, scrolling, artwork splitting, zoom and border sampling passed')

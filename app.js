@@ -15,7 +15,7 @@ for(const [i,id] of Object.keys(defaults).entries()){
  $('checks').append(label)
  continue
  }
- if(id==='bleed')label.append(make('small',{textContent:'Black borders only'}))
+ if(id==='bleed')label.append(make('small',{textContent:'Up to 1.5 mm'}))
  label.append(make('input',{type:'checkbox',id,checked:defaults[id]}))
  $('checks').append(label)
 }
@@ -95,7 +95,7 @@ function importLines(text){
  const tail=groups.at(-1)||[]
  const unlabelled=!lastSection||['deck','mainboard'].includes(lastSection)
  const isolated=!commanders.length&&unlabelled&&groups.length>1&&tail.length===1&&/^1x?\s+/i.test(tail[0])
- return {lines:commanders.concat(lines),isolated}
+ return {lines:commanders.concat(lines),isolated,leaders:commanders}
 }
 function commanderEligible(c){
  const front=c.card_faces?.[0]||c
@@ -105,7 +105,7 @@ function commanderEligible(c){
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:printedTitle(f),...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {canLead:commanderEligible(c),blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:printedTitle(c),canonical:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
+ return {...metadata(c),canLead:commanderEligible(c),blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:printedTitle(c),canonical:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
@@ -166,11 +166,7 @@ async function resolveLines(lines,report){
  try{
  c=await resolvePrinting(p,c)
  const requestedAlias=c&&clean(c.name)!==clean(p.name)
- if(!p.set&&!requestedAlias&&c?.image_status==='lowres'&&c.oracle_id&&c.set!=='slz'){
- try{const higher=await query('/cards/search?unique=prints&order=released&q='+encodeURIComponent('oracleid:'+c.oracle_id+' is:highres'))
- const best=higher?.data?.find(x=>!x.flavor_name&&matches(x,p))
- if(best)c=best}catch{}
- }
+ if(c&&!p.set&&!requestedAlias)c=await preferredDefault(c)
  const item=c&&(!p.num||matches(c,p))&&compact(c,p.qty)
  item?result.push({...(!p.set&&prefs[clean(item.name)]?.id?prefs[clean(item.name)]:item),qty:p.qty}):miss.push(p.line)
  }catch{miss.push(p.line)}
@@ -194,7 +190,7 @@ if(deck.length&&!$('input').value)syncEditor()
 async function add(){
  if(busy)return
  if(/^https?:\/\//im.test($('input').value.trim())){notice('Paste the card names or import a text file.');return}
- const {lines,isolated}=importLines($('input').value)
+ const {lines,isolated,leaders}=importLines($('input').value)
  if(!lines.length){notice('Enter at least one card name.');return}
  busy=true
  editing()
@@ -206,11 +202,18 @@ async function add(){
  const {result,miss}=await resolveLines(lines,i=>notice('Checking '+i+' of '+lines.length+'…'))
  if(!result.length&&miss.length){notice('No cards matched. Check the list or connection and retry.');return}
  // A final singleton after a blank line is the Moxfield commander convention.
- if(isolated&&!miss.includes(lines.at(-1))&&result.at(-1)?.canLead)result.unshift(result.pop())
+ const leading=leaders.filter(line=>!miss.includes(line)).length
+ const lastCommander=isolated&&!miss.includes(lines.at(-1))&&result.at(-1)?.canLead
+ if(lastCommander)result.unshift(result.pop())
+ const oldLeaders=deck.filter(c=>c.commander)
+ for(const [i,c] of result.entries()){
+  c.commander=leading?i<leading:lastCommander?i===0:oldLeaders.some(x=>sameCard(x,c))||(i===0&&c.canLead&&c.qty===1&&result.reduce((n,x)=>n+x.qty,0)===100)
+ }
+ result.sort((a,b)=>Number(b.commander)-Number(a.commander))
  const extras=deck.filter(c=>c.auto)
  deck=[]
  for(const c of result){
- const old=deck.find(x=>x.id===c.id&&x.qty+c.qty<=999)
+ const old=!c.split&&deck.find(x=>!x.split&&x.id===c.id&&x.qty+c.qty<=999)
  if(old)old.qty+=c.qty
  else deck.push(c)
  }
@@ -219,7 +222,7 @@ async function add(){
  syncEditor()
  $('input').scrollTop=0
  notice(miss.length?miss.length+' unresolved. Check the names, printings or connection and retry.':'')
- page=0;undo=null
+ resetScroll();undo=null
  if($('tokens').checked)await syncTokens()
  if(miss.length)notice(miss.length+' unresolved at the end of the list. Those cards will not print.')
  }catch(e){notice(e.message)}
@@ -314,21 +317,18 @@ function showPreferences(){
 $('manage').hidden=!Object.keys(prefs).length
 $('manage').onclick=()=>{showPreferences();$('saved').showModal()}
 let selection=0
-async function choose(c){
+async function choose(c,copy=0){
  if(!c.set)return
  const token=++selection
  $('title').textContent=c.name
  if(c.canonical&&c.canonical!==c.name)$('title').append(make('small',{textContent:' ('+c.canonical+')'}))
  $('filter').value=''
+ copyControls(c,copy)
  $('picker').showModal()
+ $('picker').scrollTop=0
  $('options').textContent='Loading printings…'
  const key=clean(c.canonical||c.name)
- const change=x=>{
- const i=deck.indexOf(c)
- if(i>=0)deck[i]={...x,qty:c.qty,auto:c.auto,origin:c.origin}
- $('picker').close()
- syncEditor();render();syncTokens()
- }
+ const change=x=>changePrinting(c,x,copy,$('scope')?.value||'one')
  function preference(){
  const pref=prefs[key]
  $('preference').textContent=pref?'Preferred · '+code(pref)+' ':''
@@ -350,6 +350,8 @@ async function choose(c){
  if(token!==selection)return
  const list=cache.get(q)
  if(!list.some(x=>x.id===c.id))list.unshift(c)
+ const mix=$('mix')
+ if(mix){mix.disabled=list.length<2;mix.onclick=()=>splitCopies(c,list)}
  function show(){
  const filter=clean($('filter').value)
  $('options').replaceChildren()
@@ -372,37 +374,6 @@ function art(c,onclick){
  const b=make('button',{className:'art',onclick})
  b.append(make('img',{src:c.faces[0].normal,alt:c.name,loading:'lazy'}))
  return b
-}
-function layout(source){
- const [W,H]=$('paper').value.split(',').map(Number)
- const s=+$('scale').value/100,w=63*s,h=88*s,g=parseFloat($('gap').value)
- const cols=Math.floor((W-6+g)/(w+g)),rows=Math.floor((H-6+g)/(h+g))
- const left=(W-cols*w-(cols-1)*g)/2,top=(H-rows*h-(rows-1)*g)/2
- const cards=source.filter(c=>(!c.auto||$("tokens").checked)&&!($('skip').checked&&c.basic))
- const faces=cards.flatMap(c=>Array.from({length:c.qty},()=>c.faces.map(f=>({f,c}))).flat())
- const pos=i=>[left+i%cols*(w+g),top+Math.floor(i/cols)*(h+g)]
- const marks=[]
- if($('crop').checked){
- // Shared trim edges are drawn once when adjacent cards touch.
- const cuts=(count,offset,span)=>{
- const positions=new Set()
- for(let i=0;i<count;i++){
- const start=offset+i*(span+g)
- for(const edge of [start,start+span])positions.add(Number(edge.toFixed(5)))
- }
- return positions
- }
- for(const x of cuts(cols,left,w)){
- if(x>left+.001&&x<W-left-.001)marks.push([x,1,x,H-1])
- else marks.push([x,1,x,top],[x,H-top,x,H-1])
- }
- for(const y of cuts(rows,top,h)){
- if(y>top+.001&&y<H-top-.001)marks.push([1,y,W-1,y])
- else marks.push([1,y,left,y],[W-left,y,W-1,y])
- }
- }
- const bleed=(x,y,c)=>$('bleed').checked&&blackFrame(c)?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
- return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').value!=='off',allCorners:$('black').value==='all',water:$('water').checked,list:$('list').checked,bleed}
 }
 // Keep a single illustration across the editor and sheet. Rotate on a fresh visit or clear.
 const series=(set,start,count)=>Array.from({length:count},(_,i)=>set+'/'+(start+i))
@@ -465,109 +436,13 @@ async function updateArtwork(hasDeck){
  }
 }
 
-function render(){
- persist()
- const a=layout(deck)
- showQuality(a.cards)
- const {W,H,w,h,faces,n}=a
- const pages=Math.ceil(faces.length/n)
- page=Math.min(page,Math.max(0,pages-1))
- $('summary').textContent=deck.length?faces.length+' to print':'0 cards'
- $('clear').hidden=!deck.length&&!undo
- $('clear').textContent=deck.length?'Clear':'Undo clear'
- editing()
- $('empty').hidden=grid||!!pages
- $('emptyText').textContent=emptyText()
- $('empty').classList.toggle('illustrated',!deck.length&&!grid)
- $('work').classList.toggle('sheet-view',!grid&&pages>0)
- updateArtwork(deck.length>0)
- $('page').hidden=grid||!pages
- $('grid').hidden=!grid
- $('pager').hidden=grid||!pages
- $('cards').setAttribute('aria-pressed',grid)
- $('preview').setAttribute('aria-pressed',!grid)
- $('prev').disabled=!page
- $('next').disabled=page+1>=pages
- $('counter').textContent=pages?'Sheet '+(page+1)+' of '+pages+' · '+Number(w.toFixed(2))+' × '+Number(h.toFixed(2))+' mm':''
- $('grid').replaceChildren()
- $('page').replaceChildren()
- if(grid){
- for(const c of deck){
- if(c.auto&&!$("tokens").checked)continue
- const box=make('div'),b=art(c,()=>choose(c))
- b.append(make('div',{textContent:c.name}),printingLabel(c,c.basic&&$('skip').checked?' · Skipped':''))
- const row=make('div',{className:'row'})
- const update=v=>{
- const i=deck.indexOf(c)
- if(!v){deck.splice(i,1);if(!deck.some(x=>!x.auto))deck=[]}
- else deck[i]={...c,qty:Math.min(999,Math.max(1,Math.floor(v)))}
- syncEditor();render()
- if(!v&&!c.auto)syncTokens()
- }
- const count=make('input',{type:'number',min:1,max:999,value:c.qty,onchange:e=>update(Number(e.target.value)||1)})
- count.setAttribute('aria-label','Quantity of '+c.name)
- row.append(make('button',{textContent:'−',title:'Decrease quantity',disabled:c.qty<=1,onclick:()=>update(c.qty-1)}),count,make('button',{textContent:'+',title:'Increase quantity',onclick:()=>update(c.qty+1)}),make('button',{textContent:'×',title:'Remove '+c.name,onclick:()=>update(0)}))
- box.append(b,row)
- $('grid').append(box)
- }
- if(!$('grid').children.length)$('grid').textContent='No cards added.'
- return
- }
- const sheet=$('page')
- sheet.style.setProperty('--ratio',W/H)
- if(!pages)return
- faces.slice(page*n,page*n+n).forEach(({f,c},i)=>{
- const [x,y]=a.pos(i)
- const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
- const [l,t,r,d]=a.bleed(x,y,c)
- b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(useCorners(a,c)?'black':'white')
- if(l+t+r+d){
- // Extend the solid border, never the picture. One image per card.
- const bleed=make('div')
- bleed.style.cssText='background:black;position:absolute;pointer-events:none;left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
- b.append(bleed)
- }
- const img=make('img',{alt:f.name,style:'background:white'})
- // The small JPEG can contain black pixels in otherwise transparent corners.
- const urls=[...new Set([f.png,f.large,f.normal].filter(Boolean))]
- img.onload=()=>{
- if(!b.isConnected||c.low||!lowScan(img.naturalWidth,img.naturalHeight))return
- c.low=true
- b.title=f.name+' · '+size(c)
- showQuality(a.cards)
- }
- img.onerror=()=>{if(urls.length)img.src=urls.shift()}
- img.src=urls.shift()
- if(useCorners(a,c)){
- const base=make('div',{style:'position:absolute;inset:0;background:black'})
- b.append(base)
- img.style.background='black'
- if(!isZeta(c))img.style.borderRadius=300/w+'% / '+300/h+'%'
- }
- if(isZeta(c)){
- const inset=scanInset(c,w)
- const clip=make('div',{className:'scanClip'})
- clip.style.cssText='position:absolute;inset:0;overflow:hidden;background:'+(useCorners(a,c)?'black':'white')+';border-radius:'+300/w+'% / '+300/h+'%'
- img.style.transform='scale('+(1+2*inset/w)+','+(1+2*inset/h)+')'
- clip.append(img)
- b.append(clip)
- }else b.append(img)
- if(a.water)b.append(make('span',{textContent:'Playtest Card'}))
- sheet.append(b)
- })
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('viewBox',[0,0,W,H].join(' '))
- svg.innerHTML=a.marks.map(([x,y,u,v])=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="#999" stroke-width=".12"/>').join('')
- sheet.append(svg)
-}
 function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':'Add cards to preview your sheet.'}
 $('clear').onclick=()=>{if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
 $('cards').onclick=()=>{grid=true;render()}
 $('preview').onclick=()=>{grid=false;render()}
-$('next').onclick=()=>{page++;render()}
-$('prev').onclick=()=>{page--;render()}
+bindViews()
 $('help').onclick=()=>$('guide').showModal()
-$('settings').onchange=()=>{page=0;render()}
+$('settings').onchange=()=>render()
 $('reset').onclick=()=>{
  for(const k in defaults)if(k!=='black')$(k).checked=defaults[k]
  $('black').value='auto'
@@ -591,6 +466,7 @@ $('download').onclick=async()=>{
  finally{$('progress').close()}
 }
 render()
+restoreMetadata()
 
 let tokenTask=0
 async function syncTokens(){
