@@ -207,7 +207,7 @@ async function add(){
  if(lastCommander)result.unshift(result.pop())
  const oldLeaders=deck.filter(c=>c.commander)
  for(const [i,c] of result.entries()){
-  c.commander=leading?i<leading:lastCommander?i===0:oldLeaders.some(x=>sameCard(x,c))||(i===0&&c.canLead&&c.qty===1&&result.reduce((n,x)=>n+x.qty,0)===100)
+  c.commander=leading?i<leading:lastCommander?i===0:(i<oldLeaders.length&&sameCard(oldLeaders[i],c))||(i===0&&c.canLead&&c.qty===1&&result.reduce((n,x)=>n+x.qty,0)===100)
  }
  result.sort((a,b)=>Number(b.commander)-Number(a.commander))
  const extras=deck.filter(c=>c.auto)
