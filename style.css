@@ -92,3 +92,10 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 }
 @media(max-width:380px){header img{display:none}}
 #url{padding:10px;width:75%;border:1px solid var(--rule);border-radius:6px}#options>div{min-width:0}#options .plain{font-size:13px;color:var(--accent)}
+#empty{display:grid;place-items:center;min-height:260px;height:100%;color:var(--muted);text-align:center}
+#changeNote{display:block;margin-top:10px}
+#exportText{height:128px;margin:10px 0}
+@media(max-width:760px){article:has(#empty:not([hidden])){min-height:0}#empty{min-height:90px}}
+#savedList .line{padding:10px 0;border-top:1px solid var(--rule)}
+#savedList .line div{flex:1;overflow-wrap:anywhere}
+@media(max-width:530px){header:has(#manage:not([hidden])){height:auto;flex-wrap:wrap;padding-block:10px}#manage:not([hidden]){order:4;flex-basis:100%;text-align:left;padding:0}}

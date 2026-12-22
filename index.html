@@ -6,14 +6,14 @@
 <link rel="icon" href="mark.svg">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="style.css">
-<header><img src="mark.svg" width="34" alt=""><h1>Proxy Printer</h1><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled>Download PDF</button></header>
+<header><img src="mark.svg" width="34" alt=""><h1>Proxy Printer</h1><button class="plain" id="manage" hidden>Preferences</button><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled>Download PDF</button></header>
 <main>
 <aside>
 <section>
 <div class="line"><h2>Decklist</h2><div><button class="plain" id="mox">Moxfield</button> &nbsp; <button class="plain" id="importList">Import file</button></div><input hidden type="file" id="file" accept=".txt,.dec,.dek,.list,.mwDeck"></div>
 <div class="editor"><textarea id="input" aria-label="Card names or decklist" spellcheck="false" placeholder="Type a card name or paste a decklist&#10;&#10;1 Ancient Tomb (TMP) 315&#10;2 Lightning Bolt&#10;4 Island"></textarea><div id="suggest"></div></div>
-<div class="line"><button id="example" class="plain">Use example</button><button id="add">Add cards</button></div>
-<div id="status" role="status"></div>
+<div class="line"><small>One card per line</small><button id="add">Add cards</button></div>
+<small id="changeNote" hidden>Update the deck to apply your edits.</small><div id="status" role="status"></div>
 </section>
 <section id="settings">
 <div class="line"><h2>Print settings</h2><button class="plain" id="reset">Reset</button></div>
@@ -26,11 +26,12 @@
 </aside>
 <article>
 <nav><div class="tabs"><button aria-pressed="true" id="preview">Sheet preview</button><button id="cards" aria-pressed="false">Cards</button></div><span id="summary"></span><button id="clear" hidden class="plain">Clear</button></nav>
-<div id="work"><div id="page"></div><div id="grid" hidden></div></div>
+<div id="work"><div id="empty"></div><div id="page"></div><div id="grid" hidden></div></div>
 <div id="pager"><button id="prev" aria-label="Previous sheet">‹</button><span id="counter"></span><button id="next" aria-label="Next sheet">›</button></div>
 </article>
 </main>
-<dialog id="moxDialog"><form method="dialog"><button aria-label="Close">×</button></form><h2>Import from Moxfield</h2><p>Includes the main deck, commanders and companions. For private decks, paste the exported list into Decklist.</p><label>Deck URL<input id="url" type="url" placeholder="https://moxfield.com/decks/…"></label><p role="status" id="moxStatus"></p><button class="primary" id="loadMox">Import deck</button></dialog>
+<dialog id="moxDialog"><form method="dialog"><button aria-label="Close">×</button></form><h2>Import from Moxfield</h2><p>Includes the main deck, commanders and companions. For private decks, paste the exported list into Decklist.</p><label>Deck URL<input id="url" type="url" placeholder="https://moxfield.com/decks/…"></label><textarea id="exportText" aria-label="Moxfield export" placeholder="Or paste a Moxfield text export here"></textarea><p role="status" id="moxStatus"></p><button class="primary" id="loadMox">Import deck</button></dialog>
+<dialog id="saved"><form method="dialog"><button aria-label="Close">×</button></form><h2>Preferred printings</h2><p>Removing a preference leaves the current deck unchanged.</p><div id="savedList"></div></dialog>
 <dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Print guide</h2>
 <h3>Adding cards</h3><p>Enter one card per line, with an optional quantity, set and collector number. Try <code>2 Lightning Bolt (LEA) 161</code>. Paste an Arena or Moxfield list, or import plain text. Unmatched lines stay in the editor.</p>
 <p>Enter a token or emblem by name, <code>back</code> for a card back, or a single set code such as <code>ELD</code> for a whole set. Both faces of double-sided cards print separately.</p>

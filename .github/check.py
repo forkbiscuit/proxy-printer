@@ -27,7 +27,8 @@ with sync_playwright() as p:
  t.on('pageerror',lambda e:print('ERROR',e))
  t.route('**/*',route)
  t.goto('http://localhost:8444')
- t.wait_for_selector('.slot')
+ t.wait_for_selector('#empty')
+ assert not t.locator('.slot').count()
  t.screenshot(path='/tmp/screen.png')
  click=lambda x:t.locator('#'+x).click()
  js=t.evaluate
@@ -40,12 +41,22 @@ with sync_playwright() as p:
  click('clear');t.reload()
  add('Island')
  assert js('deck[0].set')=='new'
- add('Island (abc) 1')
+ assert t.input_value('#input')=='1 Island (NEW) 2'
+ click('manage')
+ t.locator('#savedList button').click()
+ t.locator('#saved form button').click()
+ assert js("!prefs.island")
+ add('1 Island (NEW) 2\nIsland (abc) 1')
  assert js('deck[1].set')=='abc'
  click('mox');t.fill('#url','https://moxfield.com/decks/test');click('loadMox')
  t.wait_for_function('deck.length===3')
  assert js('deck[2].set')=='xyz'
- click('clear');add('9 Birds of Paradise\n1 Island')
+ click('clear')
+ click('mox');t.fill('#exportText','9 Birds of Paradise\n1 Island');click('loadMox')
+ t.wait_for_function('deck.length===2&&!busy')
+ assert '9 Birds of Paradise' in t.input_value('#input')
+ click('add');t.wait_for_function('!busy')
+ assert js('deck[0].qty===9')
  click('tokens');t.wait_for_function('deck.length===3')
  assert len(js('layout(deck).marks'))==12
  t.select_option('#gap','3 mm')

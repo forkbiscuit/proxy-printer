@@ -2,7 +2,6 @@
 const $=id=>document.getElementById(id)
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props)
 const api='https://api.scryfall.com'
-const sample=['Aftermath Analyst','An Offer You Can’t Refuse','Ancient Tomb','Arcane Signet','Birds of Paradise','Chrome Mox','Demonic Tutor','Island','Rhystic Study'].join('\n')
 const defaults={crop:true,black:true,bleed:true,skip:false,list:false,water:false,tokens:false}
 const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print decklist','Playtest watermark','Include tokens']
 for(const [i,id] of Object.keys(defaults).entries()){
@@ -12,16 +11,18 @@ for(const [i,id] of Object.keys(defaults).entries()){
  $('checks').append(label)
 }
 for(let i=50;i<=150;i++)$('scale').add(new Option(i+'%',i,false,i===100))
-let deck=[],page=0,grid=false,busy=false,example=[],undo=null
+let unresolved=[],applied="",deck=[],page=0,grid=false,busy=false,undo=null
 const notice=t=>$('status').textContent=t
 function persist(){
- try{localStorage.setItem('proxy1',JSON.stringify({deck,input:$('input').value,settings:[...document.querySelectorAll('#settings select,#checks input')].map(e=>e.type==='checkbox'?e.checked:e.value)}))}
+ try{localStorage.setItem('proxy1',JSON.stringify({deck,unresolved,applied,input:$('input').value,settings:[...document.querySelectorAll('#settings select,#checks input')].map(e=>e.type==='checkbox'?e.checked:e.value)}))}
  catch{notice('Browser storage full. Changes may be lost on reload.')}
 }
 try{
  const saved=JSON.parse(localStorage.getItem('proxy1'))
  if(saved){
  deck=saved.deck
+ unresolved=saved.unresolved||[]
+ applied=saved.applied??saved.input
  $('input').value=saved.input
  document.querySelectorAll('#settings select,#checks input').forEach((e,i)=>e.type==='checkbox'?e.checked=saved.settings[i]:e.value=saved.settings[i])
  }
@@ -93,7 +94,8 @@ async function resolveLines(lines,report){
  result.push({qty:p.qty,id:'back',name:'Card back',faces:[{name:'Card back',large:backURL,normal:backURL}]})
  continue
  }
- let c=data.find(c=>matches(c,p))
+ let c=(p.set&&deck.find(x=>x.set===p.set&&x.number===p.num&&clean(x.name)===clean(p.name)))||data.find(c=>matches(c,p))
+ if(c?.faces){result.push({...c,qty:p.qty,auto:false});continue}
  if(!p.set){
  const pref=prefs[clean(p.name)]||prefs[clean(c?.name||'')]
  if(pref?.id){result.push({...pref,qty:p.qty});continue}
@@ -107,6 +109,10 @@ async function resolveLines(lines,report){
  const found=await search('!"'+p.name.replaceAll('"','')+'"'+(p.set?' set:'+p.set:''))
  c=found[0]
  }
+ if(!p.set&&c?.image_status==='lowres'&&c.oracle_id&&c.set!=='slz'){
+ try{const higher=await query('/cards/search?unique=prints&order=released&q='+encodeURIComponent('oracleid:'+c.oracle_id+' is:highres'))
+ if(higher?.data?.length)c=higher.data[0]}catch{}
+ }
  const item=c&&(!p.num||matches(c,p))&&compact(c,p.qty)
  item?result.push({...(!p.set&&prefs[clean(item.name)]?.id?prefs[clean(item.name)]:item),qty:p.qty}):miss.push(p.line)
  }catch{miss.push(p.line)}
@@ -114,11 +120,24 @@ async function resolveLines(lines,report){
  }
  return {result,miss}
 }
+function syncEditor(){
+ applied=[...deck.filter(c=>!c.auto).map(c=>c.qty+' '+(c.id==='back'?'back':c.name+' ('+c.set.toUpperCase()+') '+c.number)),...unresolved].join('\n')
+ $('input').value=applied
+}
+function editing(){
+ const pending=$('input').value!==applied
+ $('add').textContent=deck.length?'Update deck':'Add cards'
+ $('work').inert=busy||pending&&deck.length>0
+ $('download').disabled=pending||busy||$('tokens').disabled||!deck.length||!layout(deck).faces.length
+ $('changeNote').hidden=!pending||!deck.length
+}
+if(deck.length&&!$('input').value)syncEditor()
 async function add(){
  if(busy)return
  if(/^(https?:\/\/)?(www\.)?moxfield\.com\/decks\//i.test($('input').value.trim())){
  $('url').value=$('input').value.trim()
- $('input').value=''
+ $('input').value=applied
+ editing()
  $('mox').click()
  $('loadMox').click()
  return
@@ -126,38 +145,45 @@ async function add(){
  const lines=$('input').value.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(?:\/\/|#|(?:deck|mainboard|sideboard|commander|companion|maybeboard|about|tokens|lands|creatures|spells|artifacts|instants|sorceries|enchantments|planeswalkers):?$)/i.test(s))
  if(!lines.length){notice('Enter at least one card name.');return}
  busy=true
+ editing()
  $('suggest').replaceChildren()
- $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=$('example').disabled=true
+ $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=true
  $('add').textContent='Finding cards…'
  notice('Looking up '+lines.length+' lines…')
  try{
  const {result,miss}=await resolveLines(lines,i=>notice('Checking '+i+' of '+lines.length+'…'))
+ if(!result.length&&miss.length){notice('No cards matched. Check the list or connection and retry.');return}
+ const extras=deck.filter(c=>c.auto)
+ deck=[]
  for(const c of result){
  const old=deck.find(x=>x.id===c.id&&x.qty+c.qty<=999)
  if(old)old.qty+=c.qty
  else deck.push(c)
  }
- $('input').value=miss.join('\n')
+ unresolved=miss
+ if($('tokens').checked)deck.push(...extras.filter(x=>!deck.some(c=>c.id===x.id)))
+ syncEditor()
  notice(miss.length?miss.length+' unresolved. Check the names, printings or connection and retry.':'')
  page=0;undo=null
- if($("tokens").checked)await syncTokens()
+ if($('tokens').checked)await syncTokens()
+ if(miss.length)notice(miss.length+' unresolved at the end of the list. Those cards will not print.')
  }catch(e){notice(e.message)}
  finally{
  busy=false
- $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=$('example').disabled=false
+ $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=false
  $('add').textContent='Add cards'
  render()
  }
 }
 $('add').onclick=add
-$('example').onclick=()=>{if(!$('input').value.trim()){$('input').value=sample;add()}else{$('input').value+='\n'+sample;persist()}}
 $('importList').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
  const f=e.target.files[0]
- if(f){$('input').value=[$('input').value,await f.text()].filter(Boolean).join('\n');persist();e.target.value=''}
+ if(f){$('input').value=[$('input').value,await f.text()].filter(Boolean).join('\n');persist();e.target.value='';await add()}
 }
 let timer
 $('input').oninput=()=>{
+ editing()
  persist()
  clearTimeout(timer)
  $('suggest').replaceChildren()
@@ -185,6 +211,30 @@ let prefs=Object.create(null)
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))}catch{}
 const size=c=>c.set?c.set.toUpperCase()+' #'+c.number+(c.low?' · Low resolution':''):'Card back'
 const cache=new Map()
+function storePreference(key,x){
+ const next={...prefs}
+ if(x)next[key]=x
+ else delete next[key]
+ localStorage.setItem('preferences',JSON.stringify(next))
+ prefs=Object.assign(Object.create(null),next)
+ $('manage').hidden=!Object.keys(prefs).length
+}
+function showPreferences(){
+ $('savedList').replaceChildren()
+ for(const key of Object.keys(prefs).sort()){
+ const x=prefs[key]
+ const row=make('div',{className:'line'})
+ const remove=make('button',{className:'plain',textContent:'Remove',onclick:()=>{
+ try{storePreference(key,null);showPreferences()}catch{remove.textContent='Storage error'}
+ }})
+ remove.setAttribute('aria-label','Remove preference for '+x.name)
+ row.append(make('img',{src:x.faces[0].small||x.faces[0].normal,width:42,alt:''}),make('div',{textContent:x.name+' · '+size(x)}),remove)
+ $('savedList').append(row)
+ }
+ if(!$('savedList').children.length)$('savedList').textContent='No preferred printings saved.'
+}
+$('manage').hidden=!Object.keys(prefs).length
+$('manage').onclick=()=>{showPreferences();$('saved').showModal()}
 let selection=0
 async function choose(c){
  if(!c.set)return
@@ -195,11 +245,10 @@ async function choose(c){
  $('options').textContent='Loading printings…'
  const key=clean(c.name)
  const change=x=>{
- if(!deck.length)deck=example.map(y=>({...y}))
- const i=(deck.includes(c)?deck:example).indexOf(c)
+ const i=deck.indexOf(c)
  if(i>=0)deck[i]={...x,qty:c.qty,auto:c.auto,origin:c.origin}
  $('picker').close()
- render();syncTokens()
+ syncEditor();render();syncTokens()
  }
  function preference(){
  const pref=prefs[key]
@@ -207,12 +256,8 @@ async function choose(c){
  if(pref)$('preference').append(make('button',{className:'plain',textContent:'Remove preference',onclick:()=>save(null)}))
  }
  function save(x){
- const next={...prefs}
- if(x)next[key]=x
- else delete next[key]
- try{localStorage.setItem('preferences',JSON.stringify(next))}
+ try{storePreference(key,x)}
  catch{$('preference').textContent='Could not save preference. Check browser storage.';return}
- prefs=Object.assign(Object.create(null),next)
  preference()
  if(x)change(x)
  else $('filter').oninput?.()
@@ -233,7 +278,7 @@ async function choose(c){
  const b=art(x,()=>change(x))
  b.setAttribute('aria-pressed',x.id===c.id)
  b.append(make('div',{textContent:x.setName}),make('small',{textContent:size(x)}))
- wrap.append(b,make('button',{className:'plain',textContent:prefs[key]?.id===x.id?'Preferred':'Save as preferred',onclick:()=>save(x)}))
+ wrap.append(b,make('button',{className:'plain',textContent:prefs[key]?.id===x.id?'Remove preference':'Save as preferred',onclick:()=>save(prefs[key]?.id===x.id?null:x)}))
  $('options').append(wrap)
  }
  if(!$('options').children.length)$('options').textContent='No matching printings.'
@@ -280,17 +325,19 @@ function layout(source){
 }
 function render(){
  persist()
- const a=layout(deck.length?deck:example)
+ const a=layout(deck)
  const {W,H,w,h,faces,n}=a
  const pages=Math.ceil(faces.length/n)
  page=Math.min(page,Math.max(0,pages-1))
- $('summary').textContent=deck.length?faces.length+' to print':'Example sheet'
+ $('summary').textContent=deck.length?faces.length+' to print':'0 cards'
  $('clear').hidden=!deck.length&&!undo
  $('clear').textContent=deck.length?'Clear':'Undo clear'
- $('download').disabled=$('tokens').disabled||busy||!deck.length||!faces.length
- $('page').hidden=grid
+ editing()
+ $('empty').hidden=grid||!!pages
+ $('empty').textContent=emptyText()
+ $('page').hidden=grid||!pages
  $('grid').hidden=!grid
- $('pager').hidden=grid
+ $('pager').hidden=grid||!pages
  $('cards').setAttribute('aria-pressed',grid)
  $('preview').setAttribute('aria-pressed',!grid)
  $('prev').disabled=!page
@@ -299,17 +346,17 @@ function render(){
  $('grid').replaceChildren()
  $('page').replaceChildren()
  if(grid){
- for(const c of deck.length?deck:example){
+ for(const c of deck){
  if(c.auto&&!$("tokens").checked)continue
  const box=make('div'),b=art(c,()=>choose(c))
  b.append(make('div',{textContent:c.name}),make('small',{textContent:size(c)+(c.basic&&$('skip').checked?' · Skipped':'')}))
  const row=make('div',{className:'row'})
  const update=v=>{
- if(!deck.length)deck=example.slice()
  const i=deck.indexOf(c)
- if(!v)deck.splice(i,1)
+ if(!v){deck.splice(i,1);if(!deck.some(x=>!x.auto))deck=[]}
  else deck[i]={...c,qty:Math.min(999,Math.max(1,Math.floor(v)))}
- render()
+ syncEditor();render()
+ if(!v&&!c.auto)syncTokens()
  }
  const count=make('input',{type:'number',min:1,max:999,value:c.qty,onchange:e=>update(Number(e.target.value)||1)})
  count.setAttribute('aria-label','Quantity of '+c.name)
@@ -317,20 +364,23 @@ function render(){
  box.append(b,row)
  $('grid').append(box)
  }
- if(!$('grid').children.length)$('grid').textContent=emptyText()
+ if(!$('grid').children.length)$('grid').textContent='No cards added.'
  return
  }
  const sheet=$('page')
  sheet.style.setProperty('--ratio',W/H)
- if(!pages){sheet.append(make('p',{textContent:emptyText(),style:'padding:24px'}));return}
+ if(!pages)return
  faces.slice(page*n,page*n+n).forEach(({f,c},i)=>{
  const [x,y]=a.pos(i)
  const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
  const [l,t,r,d]=a.bleed(x,y)
  b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&c.blackBorder?'black':'white')
  if(l+t+r+d){
- const bleed=make('img',{src:f.normal,alt:''})
- bleed.style.cssText='left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
+ const bleed=make('canvas')
+ const source=new Image()
+ source.onload=()=>extendEdges(bleed,source,w,h,l,t,r,d,a.black&&c.blackBorder)
+ source.src=f.normal
+ bleed.style.cssText='position:absolute;pointer-events:none;left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
  b.append(bleed)
  }
  const img=make('img',{src:f.normal,alt:f.name,style:'background:white'})
@@ -349,9 +399,8 @@ function render(){
  svg.innerHTML=a.marks.map(([x,y,u,v])=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="#999" stroke-width=".12"/>').join('')
  sheet.append(svg)
 }
-let loading=true
-function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':loading?'Loading example…':'Enter a decklist to preview your sheet.'}
-$('clear').onclick=()=>{if(deck.length){undo=deck;deck=[]}else{deck=undo;undo=null}notice('');render()}
+function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':'Add cards to preview your sheet.'}
+$('clear').onclick=()=>{if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
 $('cards').onclick=()=>{grid=true;render()}
 $('preview').onclick=()=>{grid=false;render()}
 $('next').onclick=()=>{page++;render()}
@@ -379,7 +428,6 @@ $('download').onclick=async()=>{
  finally{$('progress').close()}
 }
 render()
-resolveLines(sample.split('\n')).then(r=>example=r.result).catch(()=>{}).finally(()=>{loading=false;if(!deck.length)render()})
 
 // Import only the playable boards. Never send user-supplied URLs to a proxy.
 async function moxfield(link){
@@ -403,24 +451,26 @@ async function moxfield(link){
 }
 $('mox').onclick=()=>$('moxDialog').showModal()
 $('loadMox').onclick=async()=>{
- const link=$('url').value.trim()
- if(!link)return
+ const link=$('url').value.trim(),paste=$('exportText').value.trim()
+ if(!link&&!paste){$('moxStatus').textContent='Enter a URL or paste an export.';return}
  $('loadMox').disabled=true
  $('moxStatus').textContent='Reading deck…'
  try{
- const lines=await moxfield(link)
+ const lines=paste||await moxfield(link)
  if(!$('moxDialog').open)return
  $('input').value=[$('input').value,lines].filter(Boolean).join('\n')
  persist()
+ $('exportText').value=$('url').value=''
  $('moxDialog').close()
  $('moxStatus').textContent=''
  await add()
- }catch{$('moxStatus').textContent='Couldn’t read the link. Moxfield may block direct imports. In Moxfield, choose More → Export, copy the list with set codes, then paste it into Decklist.'}
+ }catch{$('moxStatus').textContent='Couldn’t read the link. Moxfield may block direct imports. In Moxfield, choose More → Export, copy the list with set codes, then paste it above.'}
  finally{$('loadMox').disabled=false}
 }
 let tokenTask=0
 async function syncTokens(){
  const job=++tokenTask
+ $('tokens').disabled=false
  if(!$('tokens').checked||!deck.length){render();return}
  const needed=new Set(deck.filter(c=>!c.auto).flatMap(c=>c.tokens||[]))
  deck=deck.filter(c=>!c.auto||needed.has(c.origin))
