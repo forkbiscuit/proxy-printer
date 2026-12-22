@@ -17,6 +17,10 @@ def route(r):
  if url.path=='/cards/sld/2404':obj=dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')
  elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
  elif 'search' in url.path and 'Dosan' in q.get('q',''):obj=dict(data=[dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')])
+ elif url.path=='/cards/mh3/436':obj=card('Flooded Strand','436','mh3')
+ elif url.path=='/cards/mh2/439':obj=card('Scalding Tarn','439','mh2')
+ elif 'named' in url.path and q.get('set')=='3ed':obj=dict(card(q['exact'],set='3ed'),border_color='white')
+ elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='wth'),illustration_id='shared')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
@@ -265,3 +269,14 @@ with sync_playwright() as p:
  frameColour(swatch,{fullArt:true}).join()==='0,0,0'
  }''')
  print('Commander grouping, scrolling, artwork splitting, zoom and border sampling passed')
+ for level in [50,75,100,125,150,175,200,225,250]:
+  t.select_option('#zoom',str(level))
+  assert abs(t.locator('#grid img').first.bounding_box()['width']-166*level/100)<1
+
+ click('clear')
+ add('1 Flooded Strand\n1 Scalding Tarn\n1 Underground Sea')
+ assert js('deck.map(c=>c.set)')==['mh3','mh2','3ed']
+ assert js('deck[2].border')=='white'
+ assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'shared'})).set==='wth'""")
+ assert js("""async()=> (await defaultPrint({name:'Vitalize',oracle_id:'Vitalize',border_color:'white',illustration_id:'other',set:'6ed'})).set==='6ed'""")
+ print('Zoom measurements, retro fetches, Revised duals and illustration matching passed')

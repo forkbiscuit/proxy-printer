@@ -164,10 +164,10 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 #grid h2{font-size:17px;margin:24px 0 12px;border-bottom:1px solid #c7cbd0;padding-bottom:6px}
 #grid h2:first-child{margin-top:0}
 #grid h2 small{margin-left:8px;font:400 14px var(--sans);color:var(--muted)}
-.cardGroup{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(140px,calc(155px * var(--zoom))),1fr));gap:20px 16px}
+.cardGroup{display:grid;zoom:var(--zoom);grid-template-columns:repeat(auto-fill,166px);justify-content:space-between;gap:20px 16px}
 .cardGroup>div{min-width:0}
 .split{color:var(--accent)}
 @media(max-width:760px){
  #tools{padding:6px 12px;flex-wrap:wrap}
- .cardGroup{gap:14px 10px;grid-template-columns:repeat(auto-fill,minmax(max(134px,calc(138px * var(--zoom))),1fr))}
+ .cardGroup{gap:14px 10px;grid-template-columns:repeat(auto-fill,clamp(144px,calc(50vw - 21px),172px))}
 }
