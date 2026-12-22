@@ -50,10 +50,20 @@ select{width:62%;padding:7px 6px;font:400 12px/1.5 var(--mono)}
 #checks label{min-height:34px;margin:0}
 small,footer,#summary,#pager{color:var(--muted);font-size:13px}
 small{margin-right:auto}
-input[type=checkbox]{appearance:none;margin:0;border-radius:0;width:34px;height:18px;background:#878f94;padding:2px;cursor:pointer}
-input:checked{background:var(--accent)}
-input:before{display:block;content:"";width:14px;height:14px;border-radius:0;background:white}
-input:checked:before{margin-left:auto}
+#checks input[type=checkbox]{
+ appearance:none;display:grid;place-content:center;flex:none;margin:0;width:18px;height:18px;
+ border:1px solid #838a8f;border-radius:0;background:white;color:white;cursor:pointer
+}
+#checks input:checked{background:var(--ink);border-color:var(--ink)}
+#checks input:checked::before{
+ content:"";width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;
+ transform:translateY(-1px) rotate(-45deg)
+}
+#checks label:has(input):hover input{outline:2px solid #dde0e2;outline-offset:1px}
+#checks label:has(input) input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#checks input:disabled{opacity:.5;cursor:wait}
+@media(forced-colors:active){#checks input[type=checkbox]{appearance:auto}#checks input:checked::before{content:none}}
+@media(pointer:coarse){#checks label:has(input){min-height:44px}}
 footer{font-size:12px;border:none;padding-top:14px}
 a{color:inherit}
 article{background:var(--desk);min-width:0;min-height:0;display:flex;flex-direction:column}

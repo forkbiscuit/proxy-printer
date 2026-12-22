@@ -35,6 +35,12 @@ with sync_playwright() as p:
  t.goto('http://localhost:8444')
  t.wait_for_selector('#empty')
  t.wait_for_selector('#credit')
+ crop=t.get_by_role('checkbox',name='Crop marks')
+ assert crop.is_checked()
+ t.locator('label:has(#crop)').click(position={'x':8,'y':28})
+ assert not crop.is_checked()
+ crop.press('Space')
+ assert crop.is_checked()
  first=t.inner_text('#credit')
  assert 'Test Artist' in first
  t.reload()

@@ -16,7 +16,7 @@ for(const [i,id] of Object.keys(defaults).entries()){
  continue
  }
  if(id==='bleed')label.append(make('small',{textContent:'Black borders only'}))
- label.append(make('input',{type:'checkbox',role:'switch',id,checked:defaults[id]}))
+ label.append(make('input',{type:'checkbox',id,checked:defaults[id]}))
  $('checks').append(label)
 }
 for(let i=50;i<=150;i++)$('scale').add(new Option(i+'%',i,false,i===100))
