@@ -66,6 +66,16 @@ with sync_playwright() as p:
  assert not crop.is_checked()
  crop.press('Space')
  assert crop.is_checked()
+ assert t.locator('header img').evaluate("e=>e.naturalWidth>0")
+ for width in [320,360,390,414,530,768,1300]:
+  t.set_viewport_size({'width':width,'height':900})
+  assert t.evaluate("document.documentElement.scrollWidth===window.innerWidth")
+  assert t.is_visible('#shuffle')
+  assert t.locator('header img').is_visible()
+ previous=t.inner_text('#credit')
+ t.get_by_role('button',name='Next artwork').click()
+ t.wait_for_function("!document.querySelector('#shuffle').disabled")
+ assert t.inner_text('#credit')!=previous
  first=t.inner_text('#credit')
  assert 'Test Artist' in first
  t.reload()

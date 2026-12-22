@@ -417,15 +417,23 @@ function drawArtwork(){
  }
  return artCycle.remaining.pop()
 }
-async function updateArtwork(hasDeck){
+$('shuffle').onclick=async()=>{
+ const button=$('shuffle')
+ button.disabled=true
+ try{await updateArtwork(false,true)}
+ finally{button.disabled=false}
+}
+async function updateArtwork(hasDeck,manual=false){
  const rotate=hadDeck===null||(hadDeck&&!hasDeck)
  hadDeck=hasDeck
- if(!rotate)return
+ if(!rotate&&!manual)return
  const request=++artRequest
  const credit=$('credit'),work=$('work')
- work.style.removeProperty('--art')
- credit.hidden=true
- $('pager').removeAttribute('title')
+ if(!manual){
+  work.style.removeProperty('--art')
+  credit.hidden=true
+  $('pager').removeAttribute('title')
+ }
  for(let attempt=0;attempt<3&&request===artRequest;attempt++){
   const id=drawArtwork()
   try{
@@ -439,8 +447,10 @@ async function updateArtwork(hasDeck){
    if(request!==artRequest)return
    work.style.setProperty('--art','url("'+image.src+'")')
    work.style.setProperty('--focus',image.naturalHeight>image.naturalWidth?'81%':'50%')
-   credit.textContent=card.name+', '+card.set_name+' · '+card.artist
-   $('pager').title='Artwork: '+credit.textContent
+   $('artName').textContent=card.name
+   $('artDetail').textContent=[card.set_name,card.artist].filter(Boolean).join(' · ')
+   $('pager').title=card.name+' · '+$('artDetail').textContent
+   if(manual&&!deck.length&&!busy&&$('status').textContent.startsWith('Could not load another artwork'))notice('')
    credit.hidden=false
    artCycle.last=id
    artCycle.illustration=card.illustration_id
@@ -448,6 +458,7 @@ async function updateArtwork(hasDeck){
    return
   }catch{ /* Skip an unavailable scan without blocking the deck editor. */ }
  }
+ if(manual&&request===artRequest&&!deck.length)notice('Could not load another artwork. Try again.')
 }
 
 function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':'Add cards to preview your sheet.'}

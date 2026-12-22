@@ -3,18 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Proxy Printer · MTG</title>
-<link rel="icon" href="mark.svg?v=26">
-<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="mark.svg?v=32">
+<link rel="manifest" href="app.webmanifest?v=32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=31">
-<header><img src="mark.svg?v=26" width="30" alt=""><h1>Proxy Printer</h1><button class="plain" id="manage" hidden>Preferences</button><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled>Download PDF</button></header>
+<link rel="stylesheet" href="style.css?v=32">
+<header><img src="mark.svg?v=32" width="38" height="38" alt=""><h1>Proxy Printer</h1><button class="plain" id="manage" hidden>Preferences</button><button class="plain" id="help">Print guide</button><button class="primary" id="download" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Download PDF</button></header>
 <main>
 <aside>
 <section>
-<div class="line"><h2>Decklist</h2><div><button class="plain" id="importList">Import file</button></div><input hidden type="file" id="file" accept=".txt,.dec,.dek,.list,.mwDeck"></div>
-<div class="editor"><textarea id="input" aria-label="Card names or decklist" spellcheck="false" placeholder="Type or paste a decklist&#10;&#10;1 Ancient Tomb (TMP) 315&#10;2 Lightning Bolt&#10;4 Island"></textarea><div id="suggest"></div></div>
+<div class="line"><h2>Decklist</h2><div><button class="plain" id="importList"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2 16V4h6l2 2h7v2M2 16l3-7h14l-3 7z"/></svg>Import file</button></div><input hidden type="file" id="file" accept=".txt,.dec,.dek,.list,.mwDeck"></div>
+<div class="editor"><textarea id="input" aria-label="Card names or decklist" spellcheck="false" placeholder="Type or paste your decklist here…&#10;&#10;1 Ancient Tomb (TMP) 315&#10;2 Lightning Bolt&#10;4 Island"></textarea><div id="suggest"></div></div>
 <div class="line"><small>One card per line</small><button id="add">Add cards</button></div>
 <small id="changeNote" hidden>Update the deck to apply your edits.</small><div id="status" role="status"></div>
 </section>
@@ -28,12 +28,12 @@
 <footer>Card data and images from <a href="https://scryfall.com">Scryfall</a>. Unofficial fan content. Magic: The Gathering © Wizards of the Coast.</footer>
 </aside>
 <article>
-<nav aria-label="Workspace"><div class="tabs"><button aria-pressed="true" id="preview">Sheet preview</button><button id="cards" aria-pressed="false">Cards</button></div><span id="summary"></span><button id="clear" hidden class="plain">Clear</button>
+<nav aria-label="Workspace"><div class="tabs"><button aria-pressed="true" id="preview"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 2h13v16h-13ZM8 2v16m4-16v16M3.5 7h13m-13 6h13"/></svg>Sheet preview</button><button id="cards" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h6v7H2zM12 2h6v7h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg>Cards</button></div><span id="summary"></span><button id="clear" hidden class="plain">Clear</button>
 <div id="tools" hidden>
 <label id="sortLabel" hidden><select id="sort" aria-label="Sort cards"><option value="type">Sort by type</option><option value="name">Sort by name</option></select></label>
 <div id="zoomControls" class="stepper" role="group" aria-label="View zoom"><button id="minusZoom" aria-label="Zoom out">−</button><select id="zoom" aria-label="Preview zoom"></select><button id="plusZoom" aria-label="Zoom in">+</button></div>
 </div></nav>
-<div id="quality" role="status" hidden></div><div id="work"><div id="empty"><span id="emptyText"></span><small id="credit" hidden></small></div><div id="page"></div><div id="grid" hidden></div></div>
+<div id="quality" role="status" hidden></div><div id="work"><div id="empty"><span id="emptyText"></span><div id="artBar"><div id="credit" aria-live="polite" hidden><strong id="artName"></strong><span id="artDetail"></span></div><button id="shuffle" aria-label="Next artwork" title="Next artwork"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2 5h2c5 0 7 10 12 10h2m-3-3 3 3-3 3M2 15h2c1.5 0 2.8-1.2 4-2.6m4-5C13.3 6 14.5 5 16 5h2m-3-3 3 3-3 3"/></svg></button></div></div><div id="page"></div><div id="grid" hidden></div></div>
 <div id="removed" hidden><span role="status"></span><button id="undoRemoval" class="plain">Undo</button></div>
 <div id="pager"><button id="prev" aria-label="Previous sheet">‹</button><span id="counter"></span><button id="next" aria-label="Next sheet">›</button></div>
 </article>
@@ -47,5 +47,5 @@
 <p>For personal playtesting only. This site is not approved or endorsed by Wizards of the Coast.</p></dialog>
 <dialog id="picker"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="title"></h2><div id="copies" hidden></div><p id="preference"></p><input type="search" id="filter" placeholder="Filter by set, number, artist or finish" aria-label="Filter printings"><div id="options"></div></dialog>
 <dialog id="progress"><h2>Preparing PDF</h2><p id="message" role="status"></p><button id="cancel">Cancel</button></dialog>
-<script src="pdf.js?v=26"></script><script src="geometry.js?v=26"></script><script src="printing.js?v=30"></script><script src="views.js?v=26"></script><script src="app.js?v=30"></script>
+<script src="pdf.js?v=26"></script><script src="geometry.js?v=26"></script><script src="printing.js?v=30"></script><script src="views.js?v=26"></script><script src="app.js?v=32"></script>
 </html>

@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
- <path fill="none" stroke="#17191a" stroke-width="2" d="M6 0v5H0m26-5v5h6M6 32v-5H0m26 5v-5h6"/>
- <path fill="#c83e10" d="M9 8h14v16H9z"/>
- <path fill="white" fill-rule="evenodd" d="M12 11h8v7h-5v3h-3zm3 2v3h2v-3z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Proxy Printer</title>
+  <defs>
+    <!-- Each ink disc leaves a curved channel for its neighbour. -->
+    <path id="disc" d="M44.75 11.89A15.2 15.2 0 0 0 34.88 25.47A12.8 12.8 0 1 1 44.75 11.89Z"/>
+  </defs>
+  <use href="#disc" fill="#f3c14f"/>
+  <use href="#disc" transform="rotate(72 32 32)" fill="#2482d6"/>
+  <use href="#disc" transform="rotate(144 32 32)" fill="#21202a"/>
+  <use href="#disc" transform="rotate(216 32 32)" fill="#ea4d2a"/>
+  <use href="#disc" transform="rotate(288 32 32)" fill="#138462"/>
 </svg>
