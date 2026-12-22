@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id)
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props)
 const api='https://api.scryfall.com'
 const sample=['Aftermath Analyst','An Offer You Can’t Refuse','Ancient Tomb','Arcane Signet','Birds of Paradise','Chrome Mox','Demonic Tutor','Island','Rhystic Study'].join('\n')
-const defaults={crop:true,black:true,bleed:true,skip:false,list:false,water:false}
-const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print decklist','Playtest watermark']
+const defaults={crop:true,black:true,bleed:true,skip:false,list:false,water:false,tokens:false}
+const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print decklist','Playtest watermark','Include tokens']
 for(const [i,id] of Object.keys(defaults).entries()){
  const label=make('label',{textContent:labels[i]})
  if(id==='black')label.append(make('small',{textContent:'3 mm radius'}))
@@ -63,7 +63,7 @@ function parse(line){
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.image_status==='lowres'||c.image_status==='placeholder'}
+ return {tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.image_status==='lowres'||c.image_status==='placeholder'}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
@@ -116,11 +116,18 @@ async function resolveLines(lines,report){
 }
 async function add(){
  if(busy)return
+ if(/^(https?:\/\/)?(www\.)?moxfield\.com\/decks\//i.test($('input').value.trim())){
+ $('url').value=$('input').value.trim()
+ $('input').value=''
+ $('mox').click()
+ $('loadMox').click()
+ return
+ }
  const lines=$('input').value.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(?:\/\/|#|(?:deck|mainboard|sideboard|commander|companion|maybeboard|about|tokens|lands|creatures|spells|artifacts|instants|sorceries|enchantments|planeswalkers):?$)/i.test(s))
  if(!lines.length){notice('Enter at least one card name.');return}
  busy=true
  $('suggest').replaceChildren()
- $('input').disabled=$('add').disabled=$('importList').disabled=$('example').disabled=true
+ $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=$('example').disabled=true
  $('add').textContent='Finding cards…'
  notice('Looking up '+lines.length+' lines…')
  try{
@@ -133,10 +140,11 @@ async function add(){
  $('input').value=miss.join('\n')
  notice(miss.length?miss.length+' unresolved. Check the names, printings or connection and retry.':'')
  page=0;undo=null
+ if($("tokens").checked)await syncTokens()
  }catch(e){notice(e.message)}
  finally{
  busy=false
- $('input').disabled=$('add').disabled=$('importList').disabled=$('example').disabled=false
+ $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=$('example').disabled=false
  $('add').textContent='Add cards'
  render()
  }
@@ -189,9 +197,9 @@ async function choose(c){
  const change=x=>{
  if(!deck.length)deck=example.map(y=>({...y}))
  const i=(deck.includes(c)?deck:example).indexOf(c)
- if(i>=0)deck[i]={...x,qty:c.qty}
+ if(i>=0)deck[i]={...x,qty:c.qty,auto:c.auto,origin:c.origin}
  $('picker').close()
- render()
+ render();syncTokens()
  }
  function preference(){
  const pref=prefs[key]
@@ -244,7 +252,7 @@ function layout(source){
  const s=+$('scale').value/100,w=63*s,h=88*s,g=parseFloat($('gap').value)
  const cols=Math.floor((W-6+g)/(w+g)),rows=Math.floor((H-6+g)/(h+g))
  const left=(W-cols*w-(cols-1)*g)/2,top=(H-rows*h-(rows-1)*g)/2
- const cards=source.filter(c=>!($('skip').checked&&c.basic))
+ const cards=source.filter(c=>(!c.auto||$("tokens").checked)&&!($('skip').checked&&c.basic))
  const faces=cards.flatMap(c=>Array.from({length:c.qty},()=>c.faces.map(f=>({f,c}))).flat())
  const pos=i=>[left+i%cols*(w+g),top+Math.floor(i/cols)*(h+g)]
  const marks=[]
@@ -264,7 +272,7 @@ function render(){
  $('summary').textContent=deck.length?faces.length+' to print':'Example sheet'
  $('clear').hidden=!deck.length&&!undo
  $('clear').textContent=deck.length?'Clear':'Undo clear'
- $('download').disabled=busy||!deck.length||!faces.length
+ $('download').disabled=$('tokens').disabled||busy||!deck.length||!faces.length
  $('page').hidden=grid
  $('grid').hidden=!grid
  $('pager').hidden=grid
@@ -277,6 +285,7 @@ function render(){
  $('page').replaceChildren()
  if(grid){
  for(const c of deck.length?deck:example){
+ if(c.auto&&!$("tokens").checked)continue
  const box=make('div'),b=art(c,()=>choose(c))
  b.append(make('div',{textContent:c.name}),make('small',{textContent:size(c)+(c.basic&&$('skip').checked?' · Skipped':'')}))
  const row=make('div',{className:'row'})
@@ -355,3 +364,75 @@ $('download').onclick=async()=>{
 }
 render()
 resolveLines(sample.split('\n')).then(r=>example=r.result).catch(()=>{}).finally(()=>{loading=false;if(!deck.length)render()})
+
+// Import only the playable boards. Never send user-supplied URLs to a proxy.
+async function moxfield(link){
+ const match=link.trim().match(/^(?:https?:\/\/)?(?:www\.)?moxfield\.com\/decks\/([\w-]+)(?:[/?#].*)?$/i)
+ if(!match)throw Error('Paste a Moxfield deck link.')
+ const response=await fetch('https://api2.moxfield.com/v3/decks/all/'+match[1],{signal:AbortSignal.timeout(15000)})
+ if(!response.ok)throw Error('Unavailable deck')
+ const data=await response.json(),boards=data.boards||data
+ const lines=[]
+ for(const name of ['commanders','companions','mainboard']){
+ const board=boards[name]||{}
+ for(const entry of Object.values(board.cards||board)){
+ const c=entry.card||entry
+ if(!c.name)continue
+ const number=c.cn??c.collector_number??c.collectorNumber
+ lines.push((entry.quantity||1)+' '+c.name+(c.set?' ('+c.set+')'+(number!=null?' '+number:''):''))
+ }
+ }
+ if(!lines.length)throw Error('Empty deck')
+ return lines.join('\n')
+}
+$('mox').onclick=()=>$('moxDialog').showModal()
+$('loadMox').onclick=async()=>{
+ const link=$('url').value.trim()
+ if(!link)return
+ $('loadMox').disabled=true
+ $('moxStatus').textContent='Reading deck…'
+ try{
+ const lines=await moxfield(link)
+ if(!$('moxDialog').open)return
+ $('input').value=[$('input').value,lines].filter(Boolean).join('\n')
+ persist()
+ $('moxDialog').close()
+ $('moxStatus').textContent=''
+ await add()
+ }catch{$('moxStatus').textContent='Couldn’t read the link. Moxfield may block direct imports. In Moxfield, choose More → Export, copy the list with set codes, then paste it into Decklist.'}
+ finally{$('loadMox').disabled=false}
+}
+let tokenTask=0
+async function syncTokens(){
+ const job=++tokenTask
+ if(!$('tokens').checked||!deck.length){render();return}
+ const needed=new Set(deck.filter(c=>!c.auto).flatMap(c=>c.tokens||[]))
+ deck=deck.filter(c=>!c.auto||needed.has(c.origin))
+ const pending=[...needed].filter(id=>!deck.some(c=>c.id===id||c.origin===id))
+ if(!pending.length){render();return}
+ $('tokens').disabled=true
+ $('download').disabled=true
+ notice('Finding tokens…')
+ try{
+ const items=[]
+ for(let i=0;i<pending.length;i+=75){
+ const ids=pending.slice(i,i+75)
+ let data
+ try{data=(await query('/cards/collection',{identifiers:ids.map(id=>({id}))})).data}
+ catch{data=[];for(const id of ids)data.push(await query('/cards/'+id))}
+ for(const id of ids){
+ const c=data.find(x=>x?.id===id)
+ const item=c&&compact(c)
+ if(!item)throw Error('Missing token')
+ const key=clean(item.name)
+ const pref=prefs[key]
+ items.push({...((pref?.oracle&&pref.oracle===item.oracle)?pref:item),auto:true,origin:id,qty:1})
+ }
+ }
+ if(job!==tokenTask)return
+ for(const x of items)if(!deck.some(c=>c.id===x.id||(x.oracle&&x.oracle===c.oracle)))deck.push(x)
+ notice(deck.filter(c=>c.auto).length+' token types added. Adjust quantities in Cards.')
+ }catch{if(job===tokenTask){$('tokens').checked=false;notice('Could not load all tokens. Switch Include tokens on to retry.')}}
+ finally{if(job===tokenTask){$('tokens').disabled=false;render()}}
+}
+$('tokens').onchange=()=>syncTokens()

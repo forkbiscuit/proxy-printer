@@ -91,3 +91,4 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
 .row input{width:42px}
 }
 @media(max-width:380px){header img{display:none}}
+#url{padding:10px;width:75%;border:1px solid var(--rule);border-radius:6px}#options>div{min-width:0}#options .plain{font-size:13px;color:var(--accent)}
