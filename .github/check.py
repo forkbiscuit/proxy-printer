@@ -49,7 +49,7 @@ with sync_playwright() as p:
  assert second!=first
  t.select_option('#gap','3 mm')
  assert t.inner_text('#credit')==second
- art=js("getComputedStyle(document.querySelector('#work')).getPropertyValue('--art')")
+ art=t.evaluate("getComputedStyle(document.querySelector('#work')).getPropertyValue('--art')")
  t.select_option('#gap','0')
  assert not t.locator('.slot').count()
  t.screenshot(path='/tmp/screen.png')
