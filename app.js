@@ -6,7 +6,15 @@ const defaults={crop:true,black:true,bleed:true,skip:false,list:false,water:fals
 const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print decklist','Playtest watermark','Include tokens']
 for(const [i,id] of Object.keys(defaults).entries()){
  const label=make('label',{textContent:labels[i]})
- if(id==='black')label.append(make('small',{textContent:'3 mm · black borders only'}))
+ if(id==='black'){
+ const select=make('select',{id})
+ select.add(new Option('3 mm · Black borders','auto'))
+ select.add(new Option('3 mm · All cards','all'))
+ select.add(new Option('Off','off'))
+ label.append(select)
+ $('checks').append(label)
+ continue
+ }
  if(id==='bleed')label.append(make('small',{textContent:'Black borders only'}))
  label.append(make('input',{type:'checkbox',role:'switch',id,checked:defaults[id]}))
  $('checks').append(label)
@@ -25,7 +33,7 @@ try{
  unresolved=saved.unresolved||[]
  applied=saved.applied??saved.input
  $('input').value=saved.input
- document.querySelectorAll('#settings select,#checks input').forEach((e,i)=>e.type==='checkbox'?e.checked=saved.settings[i]:e.value=saved.settings[i])
+ document.querySelectorAll('#settings select,#checks input').forEach((e,i)=>e.type==='checkbox'?e.checked=saved.settings[i]:e.value=e.id==='black'&&typeof saved.settings[i]==='boolean'?(saved.settings[i]?'auto':'off'):saved.settings[i])
  }
 }catch{notice('Could not restore your last list.')}
 let queue=Promise.resolve()
@@ -53,7 +61,7 @@ async function search(q,order='released'){
  }
  return out
 }
-const clean=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
+const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
 function parse(line){
  let s=line.replace(/^(SB|MB):\s*/i,'').replace(/\s+(?:\*F\*|\*E\*|#.*|\[.*\]).*$/i,'').trim()
  const count=s.match(/^(\d+)x?\s+/i)
@@ -62,15 +70,39 @@ function parse(line){
  const m=mtgo?[null,mtgo[3],mtgo[1],mtgo[2]]:s.match(/^(.+?)\s+\(([\w]+)\)(?:\s+(\S+))?$/)
  return {line,qty:count?Number(count[1]):1,name:(m?m[1]:s).replace(/[’‘]/g,"'"),set:m?.[2]?.toLowerCase(),num:m?.[3]?.replace(/^0+(?=\d+$)/,'')}
 }
+// A renamed print shares its oracle identity with the original card.
+function printedTitle(c){
+ return c.flavor_name||c.printed_name||(c.card_faces?.some(f=>f.flavor_name||f.printed_name)
+ ?c.card_faces.map(f=>f.flavor_name||f.printed_name||f.name).join(' // '):c.name)
+}
 function compact(c,qty=1){
- const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,...f.image_uris}))
+ const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:printedTitle(f),...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
+ return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:printedTitle(c),canonical:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.highres_image===false||['lowres','placeholder'].includes(c.image_status)||faces.some(f=>!f.png&&!f.large)}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
  return (!p.set||p.set===c.set)&&(!p.num||clean(p.num)===clean(c.collector_number))&&
- [c,...c.card_faces||[]].some(f=>[f.name,f.flavor_name,f.printed_name].some(n=>n&&clean(n)===clean(p.name)))
+ [c,...c.card_faces||[]].some(f=>[f.name,f.flavor_name,f.printed_name,printedTitle(f)].some(n=>n&&clean(n)===clean(p.name)))
+}
+async function resolvePrinting(p,initial){
+ if(initial)return initial
+ if(p.num){
+ const exact=await query('/cards/'+encodeURIComponent(p.set)+'/'+encodeURIComponent(p.num))
+ return exact&&matches(exact,p)?exact:null
+ }
+ const named=await query('/cards/named?exact='+encodeURIComponent(p.name)+(p.set?'&set='+encodeURIComponent(p.set):''))
+ if(named&&matches(named,p))return named
+ // Named lookups can resolve an alias to another printing of the same card.
+ const quoted='"'+p.name.replaceAll('"','')+'"'
+ const scope=p.set?' set:'+p.set:''
+ const queries=named?.oracle_id?['oracleid:'+named.oracle_id]:['!'+quoted,quoted+' is:flavorname']
+ for(const q of queries){
+ const found=await search(q+scope)
+ const hit=found.find(c=>matches(c,p))
+ if(hit)return hit
+ }
+ return null
 }
 async function resolveLines(lines,report){
  const requests=lines.map(parse),result=[],miss=[]
@@ -98,21 +130,19 @@ async function resolveLines(lines,report){
  let c=(p.set&&deck.find(x=>x.set===p.set&&x.number===p.num&&clean(x.name)===clean(p.name)))||data.find(c=>matches(c,p))
  if(c?.faces){result.push({...c,qty:p.qty,auto:false});continue}
  if(!p.set){
- const pref=prefs[clean(p.name)]||prefs[clean(c?.name||'')]
+ const pref=prefs[clean(p.name)]
  if(pref?.id){result.push({...pref,qty:p.qty});continue}
  if(/^(plains|island|swamp|mountain|forest|wastes)$/i.test(p.name)){
  try{const z=await query('/cards/named?exact='+encodeURIComponent(p.name)+'&set=slz');if(z&&compact(z))c=z}catch{}
  }
  }
  try{
- if(!c)c=p.set&&p.num?await query('/cards/'+encodeURIComponent(p.set)+'/'+encodeURIComponent(p.num)):await query('/cards/named?exact='+encodeURIComponent(p.name)+(p.set?'&set='+encodeURIComponent(p.set):''))
- if(!c&&!p.num){
- const found=await search('!"'+p.name.replaceAll('"','')+'"'+(p.set?' set:'+p.set:''))
- c=found[0]
- }
- if(!p.set&&c?.image_status==='lowres'&&c.oracle_id&&c.set!=='slz'){
+ c=await resolvePrinting(p,c)
+ const requestedAlias=c&&clean(c.name)!==clean(p.name)
+ if(!p.set&&!requestedAlias&&c?.image_status==='lowres'&&c.oracle_id&&c.set!=='slz'){
  try{const higher=await query('/cards/search?unique=prints&order=released&q='+encodeURIComponent('oracleid:'+c.oracle_id+' is:highres'))
- if(higher?.data?.length)c=higher.data[0]}catch{}
+ const best=higher?.data?.find(x=>!x.flavor_name&&matches(x,p))
+ if(best)c=best}catch{}
  }
  const item=c&&(!p.num||matches(c,p))&&compact(c,p.qty)
  item?result.push({...(!p.set&&prefs[clean(item.name)]?.id?prefs[clean(item.name)]:item),qty:p.qty}):miss.push(p.line)
@@ -136,20 +166,13 @@ function editing(){
 if(deck.length&&!$('input').value)syncEditor()
 async function add(){
  if(busy)return
- if(/^(https?:\/\/)?(www\.)?moxfield\.com\/decks\//i.test($('input').value.trim())){
- $('url').value=$('input').value.trim()
- $('input').value=applied
- editing()
- $('mox').click()
- $('loadMox').click()
- return
- }
+ if(/^https?:\/\//im.test($('input').value.trim())){notice('Paste the card names or import a text file.');return}
  const lines=$('input').value.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(?:\/\/|#|(?:deck|mainboard|sideboard|commander|companion|maybeboard|about|tokens|lands|creatures|spells|artifacts|instants|sorceries|enchantments|planeswalkers):?$)/i.test(s))
  if(!lines.length){notice('Enter at least one card name.');return}
  busy=true
  editing()
  $('suggest').replaceChildren()
- $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=true
+ $('input').disabled=$('add').disabled=$('importList').disabled=true
  $('add').textContent='Finding cards…'
  notice('Looking up '+lines.length+' lines…')
  try{
@@ -172,7 +195,7 @@ async function add(){
  }catch(e){notice(e.message)}
  finally{
  busy=false
- $('input').disabled=$('add').disabled=$('mox').disabled=$('importList').disabled=false
+ $('input').disabled=$('add').disabled=$('importList').disabled=false
  $('add').textContent='Add cards'
  render()
  }
@@ -212,10 +235,11 @@ $('input').onkeydown=e=>{
 let prefs=Object.create(null)
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))}catch{}
 const code=c=>c.set?c.set.toUpperCase()+' #'+c.number:'Card back'
+const warning=()=>make('strong',{className:'low',textContent:'Low resolution'})
 const size=c=>code(c)+(c.low?' · Low resolution':'')
 function printingLabel(c,extra=''){
  const label=make('small',{textContent:code(c)+extra})
- if(c.low)label.append(make('strong',{className:'low',textContent:'Low resolution'}))
+ if(c.low)label.prepend(warning())
  return label
 }
 function showQuality(cards){
@@ -250,7 +274,9 @@ function showPreferences(){
  try{storePreference(key,null);showPreferences()}catch{remove.textContent='Storage error'}
  }})
  remove.setAttribute('aria-label','Remove preference for '+x.name)
- row.append(make('img',{src:x.faces[0].small||x.faces[0].normal,width:42,alt:''}),make('div',{textContent:x.name+' · '+size(x)}),remove)
+ const details=make('div',{textContent:x.name+' · '+code(x)})
+ if(x.low)details.append(warning())
+ row.append(make('img',{src:x.faces[0].small||x.faces[0].normal,width:42,alt:''}),details,remove)
  $('savedList').append(row)
  }
  if(!$('savedList').children.length)$('savedList').textContent='No preferred printings saved.'
@@ -262,10 +288,11 @@ async function choose(c){
  if(!c.set)return
  const token=++selection
  $('title').textContent=c.name
+ if(c.canonical&&c.canonical!==c.name)$('title').append(make('small',{textContent:' ('+c.canonical+')'}))
  $('filter').value=''
  $('picker').showModal()
  $('options').textContent='Loading printings…'
- const key=clean(c.name)
+ const key=clean(c.canonical||c.name)
  const change=x=>{
  const i=deck.indexOf(c)
  if(i>=0)deck[i]={...x,qty:c.qty,auto:c.auto,origin:c.origin}
@@ -274,7 +301,8 @@ async function choose(c){
  }
  function preference(){
  const pref=prefs[key]
- $('preference').textContent=pref?'Preferred · '+size(pref)+' ':''
+ $('preference').textContent=pref?'Preferred · '+code(pref)+' ':''
+ if(pref?.low)$('preference').append(warning())
  if(pref)$('preference').append(make('button',{className:'plain',textContent:'Remove preference',onclick:()=>save(null)}))
  }
  function save(x){
@@ -295,10 +323,11 @@ async function choose(c){
  function show(){
  const filter=clean($('filter').value)
  $('options').replaceChildren()
- for(const x of list.filter(x=>clean([x.setName,size(x),x.artist].join(' ')).includes(filter))){
+ for(const x of list.filter(x=>clean([x.name,x.canonical,x.setName,size(x),x.artist].join(' ')).includes(filter))){
  const wrap=make('div')
  const b=art(x,()=>change(x))
  b.setAttribute('aria-pressed',x.id===c.id)
+ if(x.name!==c.name)b.append(make('div',{textContent:x.name}))
  b.append(make('div',{textContent:x.setName}),printingLabel(x))
  wrap.append(b,make('button',{className:'plain',textContent:prefs[key]?.id===x.id?'Remove preference':'Save as preferred',onclick:()=>save(prefs[key]?.id===x.id?null:x)}))
  $('options').append(wrap)
@@ -343,7 +372,7 @@ function layout(source){
  }
  }
  const bleed=(x,y,c)=>$('bleed').checked&&blackFrame(c)?[x-left,y-top,W-x-w-left,H-y-h-top].map(v=>v<0.01?1.5:Math.min(1.5,g/2)):[0,0,0,0]
- return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').checked,water:$('water').checked,list:$('list').checked,bleed}
+ return {W,H,w,h,g,pos,cols,rows,left,top,marks,cards,faces,n:cols*rows,black:$('black').value!=='off',allCorners:$('black').value==='all',water:$('water').checked,list:$('list').checked,bleed}
 }
 function render(){
  persist()
@@ -399,7 +428,7 @@ function render(){
  const [x,y]=a.pos(i)
  const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
  const [l,t,r,d]=a.bleed(x,y,c)
- b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&blackFrame(c)?'black':'white')
+ b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(useCorners(a,c)?'black':'white')
  if(l+t+r+d){
  // Extend the solid border, never the picture. One image per card.
  const bleed=make('div')
@@ -417,16 +446,16 @@ function render(){
  }
  img.onerror=()=>{if(urls.length)img.src=urls.shift()}
  img.src=urls.shift()
- if(a.black&&blackFrame(c)){
+ if(useCorners(a,c)){
  const base=make('div',{style:'position:absolute;inset:0;background:black'})
  b.append(base)
  img.style.background='black'
- img.style.borderRadius=300/w+'% / '+300/h+'%'
+ if(!isZeta(c))img.style.borderRadius=300/w+'% / '+300/h+'%'
  }
  if(isZeta(c)){
  const inset=scanInset(c,w)
  const clip=make('div',{className:'scanClip'})
- clip.style.cssText='position:absolute;inset:0;overflow:hidden;background:white;border-radius:'+300/w+'% / '+300/h+'%'
+ clip.style.cssText='position:absolute;inset:0;overflow:hidden;background:'+(useCorners(a,c)?'black':'white')+';border-radius:'+300/w+'% / '+300/h+'%'
  img.style.transform='scale('+(1+2*inset/w)+','+(1+2*inset/h)+')'
  clip.append(img)
  b.append(clip)
@@ -448,7 +477,8 @@ $('prev').onclick=()=>{page--;render()}
 $('help').onclick=()=>$('guide').showModal()
 $('settings').onchange=()=>{page=0;render()}
 $('reset').onclick=()=>{
- for(const k in defaults)$(k).checked=defaults[k]
+ for(const k in defaults)if(k!=='black')$(k).checked=defaults[k]
+ $('black').value='auto'
  $('gap').selectedIndex=$('paper').selectedIndex=0
  $('scale').value=100
  render()
@@ -470,44 +500,6 @@ $('download').onclick=async()=>{
 }
 render()
 
-// Import only the playable boards. Never send user-supplied URLs to a proxy.
-async function moxfield(link){
- const match=link.trim().match(/^(?:https?:\/\/)?(?:www\.)?moxfield\.com\/decks\/([\w-]+)(?:[/?#].*)?$/i)
- if(!match)throw Error('Paste a Moxfield deck link.')
- const response=await fetch('https://api2.moxfield.com/v3/decks/all/'+match[1],{signal:AbortSignal.timeout(15000)})
- if(!response.ok)throw Error('Unavailable deck')
- const data=await response.json(),boards=data.boards||data
- const lines=[]
- for(const name of ['commanders','companions','mainboard']){
- const board=boards[name]||{}
- for(const entry of Object.values(board.cards||board)){
- const c=entry.card||entry
- if(!c.name)continue
- const number=c.cn??c.collector_number??c.collectorNumber
- lines.push((entry.quantity||1)+' '+c.name+(c.set?' ('+c.set+')'+(number!=null?' '+number:''):''))
- }
- }
- if(!lines.length)throw Error('Empty deck')
- return lines.join('\n')
-}
-$('mox').onclick=()=>$('moxDialog').showModal()
-$('loadMox').onclick=async()=>{
- const link=$('url').value.trim(),paste=$('exportText').value.trim()
- if(!link&&!paste){$('moxStatus').textContent='Enter a URL or paste an export.';return}
- $('loadMox').disabled=true
- $('moxStatus').textContent='Reading deck…'
- try{
- const lines=paste||await moxfield(link)
- if(!$('moxDialog').open)return
- $('input').value=[$('input').value,lines].filter(Boolean).join('\n')
- persist()
- $('exportText').value=$('url').value=''
- $('moxDialog').close()
- $('moxStatus').textContent=''
- await add()
- }catch{$('moxStatus').textContent='Couldn’t read the link. Moxfield may block direct imports. In Moxfield, choose More → Export, copy the list with set codes, then paste it above.'}
- finally{$('loadMox').disabled=false}
-}
 let tokenTask=0
 async function syncTokens(){
  const job=++tokenTask
@@ -545,7 +537,7 @@ async function syncTokens(){
 $('tokens').onchange=()=>syncTokens()
 
 // Close on deliberate backdrop clicks, never on a drag that starts inside.
-for(const dialog of [$('picker'),$('saved'),$('guide'),$('moxDialog')]){
+for(const dialog of [$('picker'),$('saved'),$('guide')]){
  let startedOutside=false
  function outside(event){
  const box=dialog.getBoundingClientRect()

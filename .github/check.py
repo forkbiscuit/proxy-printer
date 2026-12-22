@@ -14,7 +14,9 @@ def route(r):
   if 'png' in url.path:return r.fulfill(body=buf.getvalue(),content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
   return r.fulfill(body=buf.getvalue(),content_type='image/png')
  q=dict(u.parse_qsl(url.query))
- if 'moxfield' in url.netloc:obj={'boards':{'mainboard':{'cards':{'a':{'card':{'name':'Island','set':'xyz','cn':'45'},'quantity':2}}}}}
+ if url.path=='/cards/sld/2404':obj=dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')
+ elif 'named' in url.path and q.get('exact','').startswith('Tripitaka'):obj=card('Dosan the Falling Leaf')
+ elif 'search' in url.path and 'Dosan' in q.get('q',''):obj=dict(data=[dict(card('Dosan the Falling Leaf','2404','sld'),flavor_name='Tripitaka, Seeker from Tang')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
@@ -67,11 +69,8 @@ with sync_playwright() as p:
  assert t.locator('#grid .low').count()==1
  click('preview')
  assert js("lowScan(488,680)&&!lowScan(744,1039)")
- click('mox');t.fill('#url','https://moxfield.com/decks/test');click('loadMox')
- t.wait_for_function('deck.length===3')
- assert js('deck[2].set')=='xyz'
  click('clear')
- click('mox');t.fill('#exportText','9 Birds of Paradise\n1 Island');click('loadMox')
+ t.set_input_files('#file',{'name':'deck.txt','mimeType':'text/plain','buffer':b'9 Birds of Paradise\n1 Island'})
  t.wait_for_function('deck.length===2&&!busy')
  assert '9 Birds of Paradise' in t.input_value('#input')
  click('add');t.wait_for_function('!busy')
@@ -104,7 +103,7 @@ with sync_playwright() as p:
  assert pdf[1].read_contents().count(b'0 0 63 88 re f')==2
  assert pdf[1].read_contents().count(b'0 g 0 0 63 88 re f')==1
  assert 'Island' in pdf[2].get_text()
- click('black')
+ t.select_option('#black','off')
  assert js('!layout(deck).black')
  assert not js("compact({border_color:'black',full_art:true,image_uris:{}}).blackBorder")
  assert not js("compact({border_color:'borderless',image_uris:{}}).blackBorder")
@@ -126,3 +125,22 @@ with sync_playwright() as p:
   for dx,dy in [(0.3,0.3),(0.3,87.7),(62.7,0.3),(62.7,87.7)]:
    assert min(pix.pixel(round((x+dx)*288/25.4),round((7.7+dy)*288/25.4)))>245
  print('SLZ 71 and 368: eight white corner samples passed')
+
+ t.select_option('#black','all')
+ with t.expect_download(timeout=15000) as dl:click('download')
+ dl.value.save_as('/tmp/all.pdf')
+ allpdf=fitz.open('/tmp/all.pdf')
+ assert allpdf[0].read_contents().count(b'0 g 0 0 63 88 re f')==2
+ assert allpdf[0].read_contents().count(b'c h W n')==2
+ t.reload()
+ assert t.input_value('#black')=='all'
+ alias='Tripitaka, Seeker from Tang'
+ for line in [alias,'1 '+alias+' (SLD) 2404','Dosan the Falling Leaf (SLD) 2404']:
+  click('clear')
+  add(line)
+  assert t.input_value('#input')=='1 '+alias+' (SLD) 2404'
+  assert js("deck[0].canonical==='Dosan the Falling Leaf'")
+ click('clear')
+ add('Island (SLD) 2404')
+ assert js('!deck.length')
+ print('Alternate names and optional all-card corners passed')

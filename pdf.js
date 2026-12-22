@@ -3,6 +3,7 @@
 // trim box and use paper white outside the curve, including for cached decks.
 function isZeta(c){return c.set==='slz'}
 function blackFrame(c){return !isZeta(c)&&c.blackBorder}
+function useCorners(layout,c){return layout.black&&(layout.allCorners||blackFrame(c))}
 function scanInset(c,w){return isZeta(c)&&Number(c.number)===71?w*0.45/63:0}
 function lowScan(width,height){return width<740||height<1030}
 // Millimetres throughout the layout. Each PDF page has one conversion to points.
@@ -48,7 +49,7 @@ async function createPDF(a,signal,report){
  canvas.width=width
  canvas.height=height
  const ctx=canvas.getContext('2d')
- ctx.fillStyle=black&&blackFrame(c)?'black':'white'
+ ctx.fillStyle=useCorners(a,c)?'black':'white'
  ctx.fillRect(0,0,width,height)
  ctx.drawImage(bitmap,0,0)
  const rgba=ctx.getImageData(0,0,width,height).data
@@ -97,8 +98,8 @@ async function createPDF(a,signal,report){
  if(l+t+r+b)body+=['0 g',-l,-b,w+l+r,h+t+b,'re f\n'].join(' ')
  const print=faces[i+p].c
  const inset=scanInset(print,w)
- if(isZeta(print))body+='1 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
- else if(black&&blackFrame(print))body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ if(isZeta(print)&&!useCorners(a,print))body+='1 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ else if(useCorners(a,print))body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
  body+=draw(w+2*inset,h+2*inset,-inset,-inset)
  if(a.water)body+='1 g '+w*.23+' '+h*.06+' '+w*.54+' '+w*.095+' re f\n'+text(w*.30,h*.06+w*.025,w*.065,'Playtest Card')
  body+='Q\n'
