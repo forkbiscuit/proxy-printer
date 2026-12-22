@@ -86,7 +86,14 @@ function groupCards(){
   h.append(make('small',{textContent:items.reduce((n,x)=>n+x.qty,0)}))
   const group=make('div',{className:'cardGroup'})
   $('grid').append(h,group)
-  for(const c of items.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})))group.append(cardTile(c))
+  // Group only for display. Keep the original entries in sheet order.
+  const printings=new Map()
+  for(const c of items){
+   if(!printings.has(c.id))printings.set(c.id,[])
+   printings.get(c.id).push(c)
+  }
+  const tiles=[...printings.values()].sort(([a],[b])=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}))
+  for(const entries of tiles)group.append(cardTile(entries))
  }
  if(!sorted.length)$('grid').textContent='No cards added.'
 }
@@ -117,33 +124,42 @@ function undoRemoval(){
  render()
  if(!c.auto&&$('tokens').checked)syncTokens()
 }
-function cardTile(c){
- const box=make('div'),b=art(c,()=>choose(c))
+function cardTile(entries){
+ const c=entries[0],qty=quantity(entries)
+ const open=()=>choose(c,0,entries)
+ const box=make('div'),b=art(c,open)
  b.append(make('div',{textContent:c.name}),printingLabel(c,c.basic&&$('skip').checked?' · Skipped':''))
  const actions=make('div',{className:'actions'})
  const row=make('div',{className:'row stepper'})
  row.setAttribute('role','group')
  row.setAttribute('aria-label',c.name+' quantity')
  const update=v=>{
-  const i=deck.indexOf(c)
-  if(i<0)return
-  deck[i]={...c,qty:Math.min(999,Math.max(1,Math.floor(v)))}
+  // Reduce from the end so copies already placed earlier stay put.
+  let delta=Math.min(Math.max(999,qty),Math.max(1,Math.floor(v)))-qty
+  for(let n=entries.length-1;n>=0&&delta;n--){
+   const entry=entries[n],i=deck.indexOf(entry)
+   if(i<0)return
+   const next=Math.max(0,entry.qty+delta)
+   delta-=next-entry.qty
+   if(next)deck[i]={...entry,qty:next}
+   else deck.splice(i,1)
+  }
   syncEditor();render()
  }
- const count=make('input',{type:'number',min:1,max:999,value:c.qty,onchange:e=>update(Number(e.target.value)||1)})
+ const count=make('input',{type:'number',min:1,max:Math.max(999,qty),value:qty,onchange:e=>update(Number(e.target.value)||1)})
  count.setAttribute('aria-label','Quantity of '+c.name)
- const single=c.qty===1
- const less=make('button',{title:single?'Remove '+c.name:'Decrease quantity',onclick:()=>single?removeCopy(c):update(c.qty-1)})
+ const single=qty===1
+ const less=make('button',{title:single?'Remove '+c.name:'Decrease quantity',onclick:()=>single?removeCopy(c):update(qty-1)})
  less.setAttribute('aria-label',less.title)
  if(single)less.className='trash'
- const more=make('button',{title:'Increase quantity',disabled:c.qty>=999,onclick:()=>update(c.qty+1)})
+ const more=make('button',{title:'Increase quantity',disabled:qty>=999,onclick:()=>update(qty+1)})
  more.setAttribute('aria-label',more.title)
  controlIcon(less,single?'trash':'minus')
  controlIcon(more,'plus')
  row.append(less,count,more)
  actions.append(row)
  box.append(b,actions)
- if(c.set&&c.qty>1)actions.append(make('button',{className:'plain split',textContent:'Split copies',onclick:()=>splitCopies(c)}))
+ if(c.set&&qty>1)actions.append(make('button',{className:'plain split',textContent:'Split copies',onclick:open}))
  return box
 }
 function drawSheet(a,start){

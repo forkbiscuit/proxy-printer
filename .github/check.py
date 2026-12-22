@@ -31,6 +31,7 @@ def route(r):
  elif 'named' in url.path and q.get('set')=='3ed':obj=dict(card(q['exact'],set='3ed'),border_color='white')
  elif 'search' in url.path and 'Vitalize' in q.get('q',''):obj=dict(data=[dict(card('Vitalize',set='new'),illustration_id='different'),dict(card('Vitalize',set='wth'),illustration_id='shared')])
  elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
+ elif url.path.startswith('/cards/art/'):obj=card('Forest',url.path.split('/')[-1],'art')
  elif url.path=='/cards/slc/58':obj=dict(card('Biorhythm','58','slc'),border_color='borderless',full_art=True)
  elif url.path=='/cards/slz/71':obj=card('Birds of Paradise','71','slz')
  elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
@@ -370,3 +371,20 @@ with sync_playwright() as p:
  add('1 Flooded Strand (MH3) 436')
  assert t.input_value('#input')=='1 Flooded Strand (MH3) 436'
  print('Ten old-frame fetch defaults and exact printing override passed')
+ click('clear')
+ add('3 Forest (ART) 1\n1 Forest (ART) 2\n4 Forest (ART) 1')
+ assert t.locator('#grid .row').count()==2
+ assert js('Array.from(document.querySelectorAll("#grid .row input"),i=>i.value)')==['7','1']
+ assert js('deck.map(c=>c.qty)')==[3,1,4]
+ t.locator('#grid .row').first.locator('button').first.click()
+ assert js('deck.map(c=>c.qty)')==[3,1,3]
+ t.locator('#grid .split').first.click()
+ t.select_option('#scope','group')
+ t.locator('#options .art').nth(1).click()
+ assert t.locator('#grid .row').count()==1
+ assert t.locator('#grid .row input').input_value()=='7'
+ assert js('layout(deck).faces.length')==7
+ t.locator('#grid .art').first.click()
+ click('mix')
+ assert t.locator('#grid .row').count()==7
+ print('Identical printing grouping, quantity edits, sheet order and mixing passed')

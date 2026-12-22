@@ -50,12 +50,19 @@ function copies(c){return deck.filter(x=>sameCard(x,c)).reduce((sum,x)=>sum+x.qt
 function replacement(x,c,qty){
  return {...x,qty,auto:c.auto,origin:c.origin,commander:c.commander,split:c.split}
 }
-function changePrinting(c,x,copy,scope){
+function quantity(entries){return entries.reduce((n,x)=>n+x.qty,0)}
+function printingEntries(c){
+ return deck.filter(x=>x.id===c.id&&!!x.commander===!!c.commander&&(!x.auto||$('tokens').checked))
+}
+function changePrinting(c,x,copy,scope,entries){
  const index=deck.indexOf(c)
  if(index<0)return
  if(scope==='all'){
   deck=deck.map(old=>sameCard(old,c)?replacement(x,old,old.qty):old)
- }else if(scope==='group'||c.qty===1)deck[index]=replacement(x,c,c.qty)
+ }else if(scope==='group'){
+  const selected=new Set(entries)
+  deck=deck.map(old=>selected.has(old)?replacement(x,old,old.qty):old)
+ }else if(c.qty===1)deck[index]=replacement(x,c,1)
  else{
   const parts=[]
   if(copy>0)parts.push({...c,qty:copy})
@@ -71,9 +78,8 @@ function finishChoice(){
  render()
  if($('tokens').checked)syncTokens()
 }
-function splitCopies(c,versions){
- const index=deck.indexOf(c)
- if(index<0)return
+function mixCopies(c,versions,entries){
+ const qty=quantity(entries)
  const choices=[c]
  const original=versions?.find(x=>x.id===c.id)||c
  const seen=new Set([original.illustration||c.id])
@@ -82,14 +88,18 @@ function splitCopies(c,versions){
   if(x.id===c.id||seen.has(key))continue
   choices.push(x)
   seen.add(key)
-  if(choices.length===c.qty)break
+  if(choices.length===qty)break
  }
- const items=Array.from({length:c.qty},(_,i)=>({...replacement(choices[i%choices.length],c,1),split:true}))
- deck.splice(index,1,...items)
+ const selected=new Set(entries)
+ let n=0
+ deck=deck.flatMap(old=>selected.has(old)?Array.from({length:old.qty},()=>({
+  ...replacement(choices[n++%choices.length],old,1),split:true
+ })): [old])
  finishChoice()
- notice(versions?choices.length+' different artworks across '+items.length+' copies.':items.length+' copies ready to edit separately.')
+ notice(choices.length+' different artworks across '+qty+' copies.')
 }
-function copyControls(c,copy){
+function copyControls(c,entries){
+ const qty=quantity(entries)
  const box=$('copies')
  box.replaceChildren()
  const total=copies(c)
@@ -97,13 +107,12 @@ function copyControls(c,copy){
  if(total<2)return
  const select=make('select',{id:'scope'})
  select.add(new Option('This copy','one'))
- if(c.qty>1&&c.qty<total)select.add(new Option('This group ('+c.qty+')','group'))
+ if(qty>1&&qty<total)select.add(new Option('This printing ('+qty+')','group'))
  select.add(new Option('All '+total+' copies','all'))
  const label=make('label',{textContent:'Change'})
  label.append(select)
  box.append(label)
- if(c.qty>1){
-  box.append(make('button',{textContent:'Split into '+c.qty+' copies',onclick:()=>splitCopies(c)}))
+ if(qty>1){
   box.append(make('button',{id:'mix',textContent:'Mix artwork',disabled:true,title:'Keep the first copy and use distinct illustrations for the rest'}))
  }
 }

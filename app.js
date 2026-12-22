@@ -318,18 +318,18 @@ function showPreferences(){
 $('manage').hidden=!Object.keys(prefs).length
 $('manage').onclick=()=>{showPreferences();$('saved').showModal()}
 let selection=0
-async function choose(c,copy=0){
+async function choose(c,copy=0,entries=printingEntries(c)){
  if(!c.set)return
  const token=++selection
  $('title').textContent=c.name
  if(c.canonical&&c.canonical!==c.name)$('title').append(make('small',{textContent:' ('+c.canonical+')'}))
  $('filter').value=''
- copyControls(c,copy)
+ copyControls(c,entries)
  $('picker').showModal()
  $('picker').scrollTop=0
  $('options').textContent='Loading printings…'
  const key=clean(c.canonical||c.name)
- const change=x=>changePrinting(c,x,copy,$('scope')?.value||'one')
+ const change=x=>changePrinting(c,x,copy,$('scope')?.value||'one',entries)
  function preference(){
  const pref=prefs[key]
  $('preference').textContent=pref?'Preferred · '+code(pref)+' ':''
@@ -352,7 +352,7 @@ async function choose(c,copy=0){
  const list=cache.get(q)
  if(!list.some(x=>x.id===c.id))list.unshift(c)
  const mix=$('mix')
- if(mix){mix.disabled=list.length<2;mix.onclick=()=>splitCopies(c,list)}
+ if(mix){mix.disabled=list.length<2;mix.onclick=()=>mixCopies(c,list,entries)}
  function show(){
  const filter=clean($('filter').value)
  $('options').replaceChildren()
