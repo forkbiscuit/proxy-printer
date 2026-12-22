@@ -422,13 +422,15 @@ with sync_playwright() as p:
 
  t.locator('#grid .art').first.click()
  t.locator('#options .finish').first.wait_for()
- assert t.locator('#options .finish').all_text_contents()==['Foil only','Foil available']
+ assert t.locator('#options .finish').all_text_contents()==['Foil']
+ assert t.locator('#options .art').count()==3
+ assert t.locator('#options .art').filter(has_text='M12 #165').locator('.finish').count()==0
  t.fill('#filter','foil')
- assert t.locator('#options .art').count()==2
- t.fill('#filter','foil only')
  assert t.locator('#options .art').count()==1 and 'SLD #1675' in t.inner_text('#options')
- assert js("finishLabel({finishes:['etched']})")=='Etched foil only'
- assert js("finishLabel({finishes:['nonfoil','etched']})")=='Etched foil available'
- assert js("finishLabel({finishes:['foil','etched']})")=='Foil & etched foil only'
+ for finishes in [['foil'],['etched'],['foil','etched']]:
+  assert js('finishLabel({finishes:'+json.dumps(finishes)+'})')=='Foil'
+  assert js('finishLabel({finishes:'+json.dumps(['nonfoil']+finishes)+'})')==''
+ assert js("finishSearch({finishes:['etched']})")=='etched foil'
+ assert js("finishSearch({finishes:['etched','nonfoil']})")==''
  assert js("finishLabel({})")==''
- print('Finish availability labels and picker filtering passed')
+ print('Exclusive foil flag, mixed finishes and filtering passed')

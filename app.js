@@ -367,7 +367,7 @@ async function choose(c,copy=0,entries=printingEntries(c)){
  function show(){
  const filter=clean($('filter').value)
  $('options').replaceChildren()
- for(const x of list.filter(x=>clean([x.name,x.canonical,x.setName,size(x),x.artist,finishLabel(x)].join(' ')).includes(filter))){
+ for(const x of list.filter(x=>clean([x.name,x.canonical,x.setName,size(x),x.artist,finishSearch(x)].join(' ')).includes(filter))){
  const wrap=make('div')
  const b=art(x,()=>change(x))
  b.setAttribute('aria-pressed',x.id===c.id)

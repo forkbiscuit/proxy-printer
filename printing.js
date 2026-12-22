@@ -158,10 +158,11 @@ function metadata(c){
  return {finishes:c.finishes,type:front.type_line||c.type_line||'',border:c.border_color,fullArt:!!(c.full_art||c.border_color==='borderless'||c.frame_effects?.includes('extendedart')),illustration:front.illustration_id||c.illustration_id}
 }
 
-// Finish availability belongs to the printing, independent of the scan.
+// Mixed finishes share a scan. Flag only printings without a nonfoil option.
 function finishLabel({finishes=[]}){
- const foil=finishes.includes('foil'),etched=finishes.includes('etched')
- if(!foil&&!etched)return ''
- const label=foil&&etched?'Foil & etched foil':etched?'Etched foil':'Foil'
- return label+(finishes.includes('nonfoil')?' available':' only')
+ if(finishes.includes('nonfoil'))return ''
+ return finishes.includes('foil')||finishes.includes('etched')?'Foil':''
+}
+function finishSearch(card){
+ return finishLabel(card)&&card.finishes.includes('etched')?'etched foil':finishLabel(card)
 }
