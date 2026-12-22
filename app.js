@@ -7,7 +7,7 @@ const defaults={crop:true,black:true,bleed:true,skip:false,list:false,water:fals
 const labels=['Crop marks','Black corners','Bleed','Skip basic lands','Print decklist','Playtest watermark','Include tokens']
 for(const [i,id] of Object.keys(defaults).entries()){
  const label=make('label',{textContent:labels[i]})
- if(id==='black')label.append(make('small',{textContent:'3 mm radius'}))
+ if(id==='black')label.append(make('small',{textContent:'3 mm · black borders only'}))
  label.append(make('input',{type:'checkbox',role:'switch',id,checked:defaults[id]}))
  $('checks').append(label)
 }
@@ -63,7 +63,7 @@ function parse(line){
 function compact(c,qty=1){
  const faces=(c.image_uris?[c]:c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,...f.image_uris}))
  if(!faces.length||c.image_status==='missing')return null
- return {tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.image_status==='lowres'||c.image_status==='placeholder'}
+ return {blackBorder:c.border_color==='black'&&!c.full_art&&!c.frame_effects?.includes('extendedart'),tokens:(c.all_parts||[]).filter(x=>x.component==="token"&&x.id!==c.id).map(x=>x.id),qty,faces,id:c.id,name:c.name,set:c.set,number:c.collector_number,artist:c.artist,setName:c.set_name,oracle:c.oracle_id,basic:/Basic .*Land/.test(c.type_line),low:c.image_status==='lowres'||c.image_status==='placeholder'}
 }
 const backURL='https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'
 function matches(c,p){
@@ -312,16 +312,17 @@ function render(){
  const [x,y]=a.pos(i)
  const b=make('button',{className:'slot',title:f.name+' · '+size(c),onclick:()=>choose(c)})
  const [l,t,r,d]=a.bleed(x,y)
- b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black?'black':'white')
+ b.style.cssText='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%;background:'+(a.black&&c.blackBorder?'black':'white')
  if(l+t+r+d){
  const bleed=make('img',{src:f.normal,alt:''})
  bleed.style.cssText='left:'+(-l/w*100)+'%;top:'+(-t/h*100)+'%;width:'+(100+(r+l)/w*100)+'%;height:'+(100+(d+t)/h*100)+'%'
  b.append(bleed)
  }
- const img=make('img',{src:f.normal,alt:f.name})
- if(a.black){
+ const img=make('img',{src:f.normal,alt:f.name,style:'background:white'})
+ if(a.black&&c.blackBorder){
  const base=make('div',{style:'position:absolute;inset:0;background:black'})
  b.append(base)
+ img.style.background='black'
  img.style.borderRadius=300/w+'% / '+300/h+'%'
  }
  b.append(img)

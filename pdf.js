@@ -40,7 +40,7 @@ async function createPDF(a,signal,report){
  const canvas=document.createElement('canvas')
  canvas.width=width;canvas.height=height
  const ctx=canvas.getContext('2d')
- ctx.fillStyle=black?'black':'white'
+ ctx.fillStyle=black&&c.blackBorder?'black':'white'
  ctx.fillRect(0,0,width,height)
  ctx.drawImage(bitmap,0,0)
  const rgba=ctx.getImageData(0,0,width,height).data
@@ -88,7 +88,7 @@ async function createPDF(a,signal,report){
  const draw=(u,v,dx,dy)=>'q '+u+' 0 0 '+v+' '+dx+' '+dy+' cm /I'+id+' Do Q\n'
  body+='q 1 0 0 1 '+num(x)+' '+num(H-y-h)+' cm\n'
  if(l+t+r+b)body+=draw(w+l+r,h+t+b,-l,-b)
- if(black)body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
+ if(black&&faces[i+p].c.blackBorder)body+='0 g 0 0 '+w+' '+h+' re f '+rounded(w,h)+'\n'
  body+=draw(w,h,0,0)
  if(a.water)body+='1 g '+w*.23+' '+h*.06+' '+w*.54+' '+w*.095+' re f\n'+text(w*.30,h*.06+w*.025,w*.065,'Playtest Card')
  body+='Q\n'

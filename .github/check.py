@@ -1,0 +1,67 @@
+import fitz,glob,io,re,json,urllib.parse as u
+from playwright.sync_api import sync_playwright
+from PIL import Image
+images=[]
+buf=io.BytesIO()
+Image.new('RGB',(745,1040),'#eb5137').save(buf,'PNG')
+def card(name,num='1',set='abc'):
+ id=name+num+set
+ return dict(border_color='white' if name=='Island' else 'black',id=id,oracle_id=name,set=set,set_name=set.upper(),name=name,collector_number=num,type_line='Basic Land' if name=='Island' else 'Instant',image_uris={k:'https://cards.scryfall.io/'+k+'/'+str(sum(map(ord,id))%9) for k in ('normal','png','large')},all_parts=[dict(component='token',id='Goblin1abc')] if name=='Birds of Paradise' else [])
+def route(r):
+ url=u.urlparse(r.request.url)
+ if 'localhost' in url.netloc:return r.continue_()
+ if 'cards.scryfall' in url.netloc:
+  if 'png' in url.path:return r.fulfill(body=buf.getvalue(),content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
+  return r.fulfill(body=buf.getvalue(),content_type='image/png')
+ q=dict(u.parse_qsl(url.query))
+ if 'moxfield' in url.netloc:obj={'boards':{'mainboard':{'cards':{'a':{'card':{'name':'Island','set':'xyz','cn':'45'},'quantity':2}}}}}
+ elif 'collection' in url.path:obj=dict(data=[card(i.get('name','Goblin')) for i in r.request.post_data_json['identifiers']])
+ elif 'named' in url.path:obj=card(q['exact'],set=q.get('set','abc'))
+ elif 'search' in url.path:obj=dict(data=[card('Island','2','new')])
+ else:obj=card('Island',url.path.split('/')[-1],url.path.split('/')[-2])
+ r.fulfill(json=obj,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'})
+with sync_playwright() as p:
+ b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
+ t=b.new_page(viewport={'width':1300,'height':900})
+ t.set_default_timeout(4000)
+ t.on('pageerror',lambda e:print('ERROR',e))
+ t.route('**/*',route)
+ t.goto('http://localhost:8444')
+ t.wait_for_selector('.slot')
+ t.screenshot(path='/tmp/screen.png')
+ click=lambda x:t.locator('#'+x).click()
+ js=t.evaluate
+ def add(v):
+  t.fill('#input',v);click('add');t.wait_for_function('!busy');print(js('deck.map(c=>[c.name,c.qty,c.set])'))
+ add('Island')
+ assert js('deck[0].set')=='slz'
+ t.locator('.slot').first.click()
+ t.locator('#options .plain').first.click()
+ click('clear');t.reload()
+ add('Island')
+ assert js('deck[0].set')=='new'
+ add('Island (abc) 1')
+ assert js('deck[1].set')=='abc'
+ click('mox');t.fill('#url','https://moxfield.com/decks/test');click('loadMox')
+ t.wait_for_function('deck.length===3')
+ assert js('deck[2].set')=='xyz'
+ click('clear');add('9 Birds of Paradise\n1 Island')
+ click('tokens');t.wait_for_function('deck.length===3')
+ click('list')
+ with t.expect_download(timeout=15000) as dl:click('download')
+ dl.value.save_as('/tmp/test.pdf')
+ t.set_viewport_size({'width':375,'height':800})
+ assert js('document.documentElement.scrollWidth')==375
+ click('cards')
+ assert js('document.documentElement.scrollWidth')==375
+ print('OK')
+ pdf=fitz.open('/tmp/test.pdf')
+ assert len(pdf)==3
+ assert pdf[0].read_contents().count(b'c h W n')==9
+ assert pdf[1].read_contents().count(b'c h W n')==1
+ assert 'Island' in pdf[2].get_text()
+ click('black')
+ assert js('!layout(deck).black')
+ assert not js("compact({border_color:'black',full_art:true,image_uris:{}}).blackBorder")
+ assert not js("compact({border_color:'borderless',image_uris:{}}).blackBorder")
+ print('PDF and border checks passed')
