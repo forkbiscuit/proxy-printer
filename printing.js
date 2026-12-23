@@ -150,7 +150,7 @@ async function restoreMetadata(){
    }
   }catch{continue}
  }
- try{localStorage.setItem('preferences',JSON.stringify(prefs))}catch{}
+ try{preferenceStorage().setItem('preferences',JSON.stringify(prefs))}catch{}
  if(!busy)render()
 }
 function metadata(c){

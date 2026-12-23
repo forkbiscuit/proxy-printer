@@ -312,3 +312,17 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
  #account{order:5;margin-left:auto}
  #library{padding:18px}
 }
+
+#library:not(.welcome) #welcomeArt{display:none}
+#library.welcome{padding:0 24px 22px}
+#library.welcome>form{position:absolute;right:12px;top:12px;z-index:1}
+#library.welcome>form button{background:var(--paper)}
+#welcomeArt{margin:0 -24px;position:relative}
+#welcomeArt img{display:block;width:100%;height:clamp(120px,24vh,188px);object-fit:cover;object-position:50% 58%}
+#welcomeArt figcaption{position:absolute;bottom:0;left:0;color:white;background:#13151ac9;font-size:12px;padding:4px 9px}
+#library.welcome h2{font-size:22px;margin:22px 0 8px}
+#library.welcome #libBody p{line-height:1.55}
+#library.welcome .actions{margin:20px 0 0;gap:12px}
+#library.welcome .actions button{flex:1;min-height:42px}
+#library.welcome .primary{background:var(--accent)}
+#library.welcome .primary:hover{background:#922c10}

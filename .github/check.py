@@ -60,6 +60,13 @@ with sync_playwright() as p:
  t.goto('http://localhost:8444')
  t.wait_for_selector('#empty')
  t.wait_for_selector('#credit')
+ t.wait_for_selector('#library.welcome #welcomeArt img')
+ assert t.locator('#libBody button').all_text_contents()==['Register','Sign in']
+ t.set_viewport_size({'width':320,'height':700})
+ assert t.locator('#library').evaluate("e=>e.scrollWidth<=e.clientWidth")
+ t.keyboard.press('Escape')
+ t.set_viewport_size({'width':1300,'height':900})
+ assert not t.is_visible('#library')
  crop=t.get_by_role('checkbox',name='Crop marks')
  assert crop.is_checked()
  t.locator('label:has(#crop)').click(position={'x':8,'y':28})
@@ -468,13 +475,22 @@ with sync_playwright() as p:
  print('Live deck service accepts Pages origin and rejects anonymous reads')
  # UI tests use an isolated fake library. No PINs, players or decks are created in production.
  saved_decks=[]
+ account_prefs={}
  def library(r):
   req=json.loads(r.request.post_data)
   op=req['op']
   reply={}
-  if op in ['register','login']:reply=dict(token='fake',admin=op=='login',uid='tester')
+  if op in ['register','login']:reply=dict(token='fake',admin=op=='login',uid='tester',preferences=account_prefs)
+  if op=='preference':
+   if req['printing']:account_prefs[req['card']]=req['printing']
+   else:account_prefs.pop(req['card'],None)
+  if op=='preferences':reply=dict(preferences=account_prefs)
   if op=='save':
-   saved_decks.append(dict(id='id',updated=1,name=req['name'],data=req['data'],cards=5,player='tester'))
+   n=int(req.get('id',len(saved_decks)))
+   version=req.get('version',0)+1
+   if n<len(saved_decks):assert saved_decks[n]['updated']==req['version']
+   saved_decks[n:n+1]=[dict(id=str(n),updated=version,name=req['name'],data=req['data'],cards=5,player='tester')]
+   reply=dict(id=str(n),version=version)
   if op in ['adminList','list']:reply=dict(items=saved_decks)
   if op in ['adminView','get']:reply=saved_decks[0]
   r.fulfill(json=reply,headers={'Access-Control-Allow-Origin':'*'})
@@ -496,6 +512,28 @@ with sync_playwright() as p:
  t.locator('#libBody .entry button').first.click()
  act('Load deck')
  assert js("deck[0].qty===5 && deck[0].set==='slz'")
+ for count in [5,3]:
+  add(str(count)+' Island')
+  with t.expect_download(timeout=15000):click('download')
+ assert len(saved_decks)==2 and saved_decks[1]['data']['deck'][0]['qty']==3
+ add('6 Island')
+ click('clear')
+ add('2 Island')
+ with t.expect_download(timeout=15000):click('download')
+ assert len(saved_decks)==3 and saved_decks[1]['data']['deck'][0]['qty']==3
+ t.locator('.slot').first.click()
+ t.locator('#options .plain').last.click()
+ t.wait_for_selector('#picker',state='hidden')
+ assert account_prefs['island']['set']=='new'
+ t.reload()
+ add('Island')
+ assert js('deck[0].set')=='new'
+ click('manage')
+ t.locator('#savedList button').click()
+ t.wait_for_selector('#savedList button',state='hidden')
+ assert not account_prefs
+ t.keyboard.press('Escape')
+ print('Final export replacement, clear boundary and account preferences passed')
  act_logout=lambda: (act('Sign out'),act('Sign out'),t.wait_for_selector('#account:text("Sign in")'))
  click('account')
  act_logout()

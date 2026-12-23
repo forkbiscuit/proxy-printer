@@ -280,8 +280,14 @@ $('input').onkeydown=e=>{
  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();add()}
 }
 let prefs=Object.create(null)
+function preferenceStorage(){return accountSession?sessionStorage:localStorage}
+function accountPreferences(values){
+ prefs=Object.assign(Object.create(null),values)
+ $('manage').hidden=!Object.keys(prefs).length
+ try{sessionStorage.setItem('preferences',JSON.stringify(prefs))}catch{}
+}
 try{
- Object.assign(prefs,JSON.parse(localStorage.getItem('preferences')))
+ Object.assign(prefs,JSON.parse(preferenceStorage().getItem('preferences')))
  for(const [key,card] of Object.entries(prefs)){
   const original=clean(rulesName(card))
   if(key===original||key!==clean(card.canonical||card.name))continue
@@ -312,11 +318,14 @@ function showQuality(cards){
  }
 }
 const cache=new Map()
-function storePreference(key,x){
+async function storePreference(key,x){
+ if(accountSession)await deckLibrary.preference(key,x)
+
  const next={...prefs}
  if(x)next[key]=x
  else delete next[key]
- localStorage.setItem('preferences',JSON.stringify(next))
+ if(!accountSession)localStorage.setItem('preferences',JSON.stringify(next))
+ else try{sessionStorage.setItem('preferences',JSON.stringify(next))}catch{}
  prefs=Object.assign(Object.create(null),next)
  $('manage').hidden=!Object.keys(prefs).length
 }
@@ -325,8 +334,9 @@ function showPreferences(){
  for(const key of Object.keys(prefs).sort()){
  const x=prefs[key]
  const row=make('div',{className:'line'})
- const remove=make('button',{className:'plain',textContent:'Remove',onclick:()=>{
- try{storePreference(key,null);showPreferences()}catch{remove.textContent='Storage error'}
+ const remove=make('button',{className:'plain',textContent:'Remove',onclick:async()=>{
+ remove.disabled=true
+ try{await storePreference(key,null);showPreferences()}catch{remove.disabled=false;remove.textContent='Retry removal'}
  }})
  remove.setAttribute('aria-label','Remove preference for '+x.name)
  const details=make('div',{textContent:x.name+' · '+code(x)})
@@ -358,9 +368,13 @@ async function choose(c,copy=0,entries=printingEntries(c)){
  if(pref?.low)$('preference').append(warning())
  if(pref)$('preference').append(make('button',{className:'plain',textContent:'Remove preference',onclick:()=>save(null)}))
  }
- function save(x){
- try{storePreference(key,x)}
- catch{$('preference').textContent='Could not save preference. Check browser storage.';return}
+ async function save(x){
+ const picker=$('picker')
+ picker.inert=true
+ try{await storePreference(key,x)}
+ catch(e){$('preference').textContent='Could not save preference. '+e.message;return}
+ finally{picker.inert=false}
+ if(token!==selection||!picker.open)return
  preference()
  if(x)change(x)
  else $('filter').oninput?.()
@@ -460,6 +474,9 @@ async function updateArtwork(hasDeck,manual=false){
    if(request!==artRequest)return
    work.style.setProperty('--art','url("'+image.src+'")')
    work.style.setProperty('--focus',image.naturalHeight>image.naturalWidth?'81%':'50%')
+   $('welcomeArt').querySelector('img').src=image.src
+   $('welcomeArt').querySelector('figcaption').textContent=[card.name,card.artist].filter(Boolean).join(' · ')
+   $('welcomeArt').hidden=false
    $('artName').textContent=card.name
    $('artDetail').textContent=[card.set_name,card.artist].filter(Boolean).join(' · ')
    $('pager').title=card.name+' · '+$('artDetail').textContent
@@ -475,7 +492,7 @@ async function updateArtwork(hasDeck,manual=false){
 }
 
 function emptyText(){return deck.length?'All cards are skipped. Turn off Skip basic lands.':'Add cards to preview your sheet.'}
-$('clear').onclick=()=>{removals.length=0;if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
+$('clear').onclick=()=>{deckLibrary.finish();removals.length=0;if(deck.length){undo={deck,unresolved};deck=[];unresolved=[]}else{deck=undo.deck;unresolved=undo.unresolved;undo=null}syncEditor();notice('');render()}
 $('cards').onclick=()=>{grid=true;render()}
 $('preview').onclick=()=>{grid=false;render()}
 bindViews()
@@ -504,13 +521,22 @@ $('download').onclick=async()=>{
  try{
  const a=layout(deck)
  const result=await createPDF(a,controller.signal,text=>$('message').textContent=text)
+ if(controller.signal.aborted)return
  if(result.low.length)render()
+ let outcome=''
+ if(accountSession){
+  $('message').textContent='Saving to My decks…'
+  $('cancel').disabled=true
+  $('progress').oncancel=e=>e.preventDefault()
+  try{await deckLibrary.download();outcome='Saved to My decks. '}
+  catch(e){outcome='PDF generated, deck not saved. '+e.message+' '}
+ }
  const url=URL.createObjectURL(result.blob)
  make('a',{href:url,download:deckFilename(deck)}).click()
  setTimeout(()=>URL.revokeObjectURL(url),60000)
- notice(result.low.length?'Lower resolution: '+result.low.join(', '):'PDF ready. Print at actual size (100%).')
+ notice(outcome+(result.low.length?'Lower resolution: '+result.low.join(', '):'Print at actual size (100%).'))
  }catch(e){notice(controller.signal.aborted?'Download cancelled.':e.message)}
- finally{$('progress').close()}
+ finally{$('cancel').disabled=false;$('progress').close()}
 }
 render()
 restoreMetadata()

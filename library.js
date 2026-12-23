@@ -1,5 +1,5 @@
 'use strict'
-;(()=>{
+const deckLibrary=(()=>{
  const dialog=$('library'),body=$('libBody'),status=$('libStatus')
  const endpoint='https://proxy-printer-decks.forkbiscuit.chatgpt.site/api/decks'
  const el=(tag,textContent,className='')=>make(tag,{textContent,className})
@@ -10,6 +10,7 @@
   editing()
  }
  function screen(title,...nodes){
+  dialog.classList.remove('welcome')
   $('libTitle').textContent=title
   status.textContent=''
   body.replaceChildren(...nodes)
@@ -58,6 +59,7 @@
  function logout(){
   run(async()=>{
    try{await request('logout')}catch{ /* Always discard the local session. */ }
+   sessionStorage.removeItem('preferences')
    sessionStorage.removeItem('printerSession')
    sessionStorage.removeItem('proxy1')
    location.reload()
@@ -78,8 +80,10 @@
     pin.value=''
     const session=await request(register?'register':'login',{pin:value})
     if(expired&&session.uid!==accountSession.uid)throw Error('Sign in with the original PIN or sign out.')
-    accountSession=session
-    sessionStorage.setItem('printerSession',JSON.stringify(session))
+    const {preferences,...identity}=session
+    accountSession=identity
+    accountPreferences(preferences)
+    sessionStorage.setItem('printerSession',JSON.stringify(identity))
     persist()
     update()
     screen('My decks',actions(button('Retry',()=>browse()),button('Sign out',logout)))
@@ -108,6 +112,7 @@
     const preview=el('pre',saved.data.input)
     if(admin){screen(saved.name,el('p','Player '+item.player),preview,back);return}
     const load=button('Load deck',()=>{
+     finish()
      applyDeck(saved.data)
      undo=null;removals.length=0
      resetScroll();grid=false
@@ -123,6 +128,7 @@
     if(deck.length)row.append(button('Replace',()=>save(item)))
     row.append(button('Delete',()=>screen('Delete deck?',el('p','“'+item.name+'” will be permanently deleted.'),actions(button('Cancel',()=>browse(false,offset)),button('Delete deck',()=>run(async()=>{
      await request('delete',{id:item.id,version:item.updated})
+     if(latest?.id===item.id)finish()
      await list()
     }),'danger')))))
    }
@@ -144,7 +150,8 @@
    e.preventDefault()
    run(async()=>{
     if(!name.value.trim())throw Error('Enter a deck name.')
-    await request('save',{name:name.value.trim(),data:snapshot(),id:item?.id,version:item?.updated})
+    const saved=await request('save',{name:name.value.trim(),data:snapshot(),id:item?.id,version:item?.updated})
+    if(item&&item.id===latest?.id)latest={id:saved.id,version:saved.version}
     notice('Saved '+name.value.trim()+'.')
     dialog.close()
    })
@@ -156,5 +163,31 @@
   browse()
  }
  $('saveDeck').onclick=()=>save()
+ let latest=null
+ function finish(){latest=null}
+ async function download(){
+  const title=deck.filter(c=>c.commander).map(c=>c.name).join(' & ')||deck[0].name
+  const name=(title||'Proxy deck').slice(0,100)
+  const saved=await request('save',{name,data:snapshot(),...latest})
+  latest={id:saved.id,version:saved.version}
+ }
+ function welcome(){
+  screen('Save your decks',el('p','Sign in to sync preferred printings and save the last PDF you generate as a deck. Close this window to print as a guest.'),
+   actions(button('Register',()=>auth(true),'secondary'),button('Sign in',()=>auth(),'primary')))
+  dialog.classList.add('welcome')
+  dialog.querySelector('form button').focus({preventScroll:true})
+ }
  update()
+ if(!accountSession){
+  let seen=false
+  try{seen=sessionStorage.getItem('welcomeSeen');sessionStorage.setItem('welcomeSeen','1')}catch{}
+  if(!seen)welcome()
+ }else{
+  // Refresh the account cache on reload without mixing it with guest preferences.
+  const initial=prefs,session=accountSession
+  request('preferences').then(result=>{
+   if(initial===prefs&&session===accountSession&&result.preferences)accountPreferences(result.preferences)
+  }).catch(()=>notice('Could not refresh preferred printings.'))
+ }
+ return {download,finish,preference:(card,printing)=>request('preference',{card,printing})}
 })()
