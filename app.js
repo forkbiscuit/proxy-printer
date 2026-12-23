@@ -22,19 +22,28 @@ for(const [i,id] of Object.keys(defaults).entries()){
 for(let i=50;i<=150;i++)$('scale').add(new Option(i+'%',i,false,i===100))
 let unresolved=[],applied="",deck=[],page=0,grid=false,busy=false,undo=null
 const notice=t=>$('status').textContent=t
+let accountSession=null
+try{accountSession=JSON.parse(sessionStorage.getItem('printerSession'))}catch{}
+function snapshot(){
+ return {deck,unresolved,applied,input:$('input').value,settings:[...document.querySelectorAll('#settings select,#checks input')].map(e=>e.type==='checkbox'?e.checked:e.value)}
+}
 function persist(){
- try{localStorage.setItem('proxy1',JSON.stringify({deck,unresolved,applied,input:$('input').value,settings:[...document.querySelectorAll('#settings select,#checks input')].map(e=>e.type==='checkbox'?e.checked:e.value)}))}
+ try{
+  const storage=accountSession?sessionStorage:localStorage
+  storage.setItem('proxy1',JSON.stringify(snapshot()))
+ }
  catch{notice('Browser storage full. Changes may be lost on reload.')}
 }
-try{
- const saved=JSON.parse(localStorage.getItem('proxy1'))
- if(saved){
+function applyDeck(saved){
  deck=saved.deck
  unresolved=saved.unresolved||[]
  applied=saved.applied??saved.input
  $('input').value=saved.input
  document.querySelectorAll('#settings select,#checks input').forEach((e,i)=>e.type==='checkbox'?e.checked=saved.settings[i]:e.value=e.id==='black'&&typeof saved.settings[i]==='boolean'?(saved.settings[i]?'auto':'off'):saved.settings[i])
- }
+}
+try{
+ const saved=JSON.parse((accountSession?sessionStorage:localStorage).getItem('proxy1'))
+ if(saved)applyDeck(saved)
 }catch{notice('Could not restore your last list.')}
 let queue=Promise.resolve()
 const delay=ms=>new Promise(r=>setTimeout(r,ms))
@@ -179,6 +188,10 @@ function syncEditor(){
  $('input').value=applied
 }
 function editing(){
+ $('account').disabled=busy||$('tokens').disabled
+ $('saveDeck').disabled=busy||$('tokens').disabled||$('input').value!==applied
+ $('saveDeck').hidden=!accountSession||!deck.length
+ $('hint').hidden=!$('saveDeck').hidden
  const pending=$('input').value!==applied
  $('undoRemoval').disabled=pending||busy
  $('add').textContent=deck.length?'Update deck':'Add cards'
@@ -511,7 +524,7 @@ async function syncTokens(){
  deck=deck.filter(c=>!c.auto||needed.has(c.origin))
  const pending=[...needed].filter(id=>!deck.some(c=>c.id===id||c.origin===id))
  if(!pending.length){render();return}
- $('tokens').disabled=true
+ $('tokens').disabled=true;editing()
  $('download').disabled=true
  notice('Finding tokens…')
  try{
@@ -539,7 +552,7 @@ async function syncTokens(){
 $('tokens').onchange=()=>syncTokens()
 
 // Close on deliberate backdrop clicks, never on a drag that starts inside.
-for(const dialog of [$('picker'),$('saved'),$('guide')]){
+for(const dialog of [$('picker'),$('saved'),$('guide'),$('library')]){
  let startedOutside=false
  function outside(event){
  const box=dialog.getBoundingClientRect()

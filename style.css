@@ -279,3 +279,36 @@ nav{padding:0 14px;gap:8px;flex-wrap:wrap}
  .cardGroup{--card-width:clamp(144px,calc(50vw - 22px),172px);column-gap:12px}
 }
 
+
+#account{font-size:13px;white-space:nowrap;padding:8px 14px}
+#saveDeck{color:var(--accent)}
+#library{width:min(472px,94vw);overflow-wrap:anywhere}
+#library h2{margin-bottom:18px}
+#libBody{clear:both}
+#libBody form{float:none;margin:0;display:grid;gap:12px}
+#libBody form button{display:block;width:100%;height:auto;font-size:14px;font-weight:600;padding:10px}
+#libBody form .primary{background:var(--ink)}
+#libBody form .primary:hover{background:#363943}
+#libBody input{width:100%;padding:10px 12px;border:1px solid var(--control-line);font-size:16px}
+#libBody input[type=password]{font:24px var(--mono);letter-spacing:.45em;text-align:center}
+#libBody p,#libBody small{color:var(--muted);font-size:14px}
+#libBody .actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}
+#libBody .actions button:last-child{margin-left:auto}
+#libBody .entry{display:flex;align-items:center;border-top:1px solid var(--rule);gap:12px}
+#libBody .entry>button:first-child{flex:1;min-width:0;text-align:left;display:grid;gap:4px;padding:13px 0;color:var(--ink);overflow-wrap:anywhere}
+#libBody small{font-weight:400;font-size:13px}
+#libBody pre{white-space:pre-wrap;font:13px/1.7 var(--mono);max-height:46dvh;overflow:auto;background:var(--tint);padding:14px}
+#libStatus:empty{display:none}
+#libStatus{margin:14px 0 0;color:var(--accent)}
+#libBody .danger{background:var(--accent);color:white}
+@media(max-width:610px){
+ header{height:auto;flex-wrap:wrap;padding-block:10px;column-gap:14px;row-gap:4px}
+ header #help,header #manage:not([hidden]){order:4;flex-basis:auto;margin:0;padding:5px 0}
+ header::after{content:"";order:3;flex-basis:100%}
+ #account{padding:8px;font-size:12px}
+}
+@media(max-width:410px){
+ header{column-gap:8px}
+ #account{order:5;margin-left:auto}
+ #library{padding:18px}
+}

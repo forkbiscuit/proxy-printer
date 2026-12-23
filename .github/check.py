@@ -458,3 +458,50 @@ with sync_playwright() as p:
    return matches&&distinct&&!foil.children.length&&getComputedStyle(foil,'::before').content==='none'
   }""")
  print('Foil chip matches warning dimensions with separate colour and no icon')
+
+ # Confirm the deployed API accepts a request from Pages and rejects anonymous reads.
+ probe=b.new_page()
+ probe.route('https://forkbiscuit.github.io/proxy-printer/',lambda r:r.fulfill(content_type='text/html',body='<title>Origin check</title>'))
+ probe.goto('https://forkbiscuit.github.io/proxy-printer/')
+ assert probe.evaluate("""async()=>{const r=await fetch('https://proxy-printer-decks.forkbiscuit.chatgpt.site/api/decks',{method:'POST',credentials:'omit',body:JSON.stringify({op:'list'})});return r.status===401&&!!(await r.json()).error}""")
+ probe.close()
+ print('Live deck service accepts Pages origin and rejects anonymous reads')
+ # UI tests use an isolated fake library. No PINs, players or decks are created in production.
+ saved_decks=[]
+ def library(r):
+  req=json.loads(r.request.post_data)
+  op=req['op']
+  reply={}
+  if op in ['register','login']:reply=dict(token='fake',admin=op=='login',uid='tester')
+  if op=='save':
+   saved_decks.append(dict(id='id',updated=1,name=req['name'],data=req['data'],cards=5,player='tester'))
+  if op in ['adminList','list']:reply=dict(items=saved_decks)
+  if op in ['adminView','get']:reply=saved_decks[0]
+  r.fulfill(json=reply,headers={'Access-Control-Allow-Origin':'*'})
+ t.route('https://proxy-printer-decks.forkbiscuit.chatgpt.site/**',library)
+ add('5 Island')
+ click('account')
+ def act(text):t.locator('#libBody').get_by_role('button',name=text,exact=True).click()
+ act('Create a PIN')
+ t.fill('#playerPin','0123')
+ t.press('#playerPin','Enter')
+ act('Save deck')
+ t.fill('#deckName','Islands')
+ t.press('#deckName','Enter')
+ t.wait_for_selector('#library',state='hidden')
+ click('clear')
+ click('account')
+ t.locator('#libBody .entry button').first.click()
+ act('Load deck')
+ assert js("deck[0].qty===5 && deck[0].set==='slz'")
+ act_logout=lambda: (act('Sign out'),act('Sign out'),t.wait_for_selector('#account:text("Sign in")'))
+ click('account')
+ act_logout()
+ click('account')
+ t.fill('#playerPin','0000')
+ t.press('#playerPin','Enter')
+ act('Admin panel')
+ t.locator('#libBody .entry button').first.click()
+ assert 'Island' in t.inner_text('#libBody pre')
+ assert not t.locator('#libBody').get_by_text('Load deck').count()
+ print('Registration, save, restore, sign out and read-only admin passed')
