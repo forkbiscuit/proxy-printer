@@ -4,9 +4,9 @@
     <!-- Each ink disc leaves a curved channel for its neighbour. -->
     <path id="disc" d="M44.75 11.89A15.2 15.2 0 0 0 34.88 25.47A12.8 12.8 0 1 1 44.75 11.89Z"/>
   </defs>
-  <use href="#disc" fill="#f3c14f"/>
+  <use href="#disc" fill="#ffffff" stroke="#777e86" stroke-width="1.8" stroke-linejoin="round"/>
   <use href="#disc" transform="rotate(72 32 32)" fill="#2482d6"/>
-  <use href="#disc" transform="rotate(144 32 32)" fill="#21202a"/>
-  <use href="#disc" transform="rotate(216 32 32)" fill="#ea4d2a"/>
+  <use href="#disc" transform="rotate(144 32 32)" fill="#000000"/>
+  <use href="#disc" transform="rotate(216 32 32)" fill="#dc3030"/>
   <use href="#disc" transform="rotate(288 32 32)" fill="#138462"/>
 </svg>
