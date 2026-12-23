@@ -107,6 +107,7 @@ function removeCopy(c){
  const extras=deck.filter(x=>x.auto&&!needed.has(x.origin))
  deck=deck.filter(x=>!extras.includes(x))
  removals.push({c,index,extras})
+ if(!deck.length)deckLibrary.finish()
  syncEditor()
  render()
  if(!c.auto&&$('tokens').disabled)syncTokens()

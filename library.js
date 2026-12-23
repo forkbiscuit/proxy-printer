@@ -165,6 +165,7 @@ const deckLibrary=(()=>{
  $('saveDeck').onclick=()=>save()
  let latest=null
  function finish(){latest=null}
+ window.addEventListener('pagehide',finish)
  async function download(){
   const title=deck.filter(c=>c.commander).map(c=>c.name).join(' & ')||deck[0].name
   const name=(title||'Proxy deck').slice(0,100)
@@ -172,7 +173,7 @@ const deckLibrary=(()=>{
   latest={id:saved.id,version:saved.version}
  }
  function welcome(){
-  screen('Save your decks',el('p','Sign in to sync preferred printings and save the last PDF you generate as a deck. Close this window to print as a guest.'),
+  screen('Save your decks',el('p','Sign in to sync your preferred printings and save your deck when you download a PDF. Close to continue as a guest.'),
    actions(button('Register',()=>auth(true),'secondary'),button('Sign in',()=>auth(),'primary')))
   dialog.classList.add('welcome')
   dialog.querySelector('form button').focus({preventScroll:true})
