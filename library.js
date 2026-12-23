@@ -82,6 +82,7 @@
     sessionStorage.setItem('printerSession',JSON.stringify(session))
     persist()
     update()
+    screen('My decks',actions(button('Retry',()=>browse()),button('Sign out',logout)))
     await list()
    })
   }

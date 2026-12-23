@@ -479,6 +479,8 @@ with sync_playwright() as p:
   if op in ['adminView','get']:reply=saved_decks[0]
   r.fulfill(json=reply,headers={'Access-Control-Allow-Origin':'*'})
  t.route('https://proxy-printer-decks.forkbiscuit.chatgpt.site/**',library)
+ t.reload()
+ t.set_viewport_size({'width':1300,'height':900})
  add('5 Island')
  click('account')
  def act(text):t.locator('#libBody').get_by_role('button',name=text,exact=True).click()
